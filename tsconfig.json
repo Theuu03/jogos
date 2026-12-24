@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "outDir": "dist", "skipLibCheck": true,
     "esModuleInterop": true
   },
-  "include": ["server.ts", "client/**/*.tsx"]
+  "include": ["local.ts", "api/*.ts", "client/**/*.tsx"]
 }

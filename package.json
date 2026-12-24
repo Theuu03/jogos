@@ -6,9 +6,9 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "tsx watch server.ts --dev",
+    "dev": "tsx watch local.ts --dev",
     "build": "tsc && vite build",
-    "start": "node dist/server.js",
+    "start": "node dist/local.js",
     "test": "node --test smoke.test.mjs"
   },
   "dependencies": {
