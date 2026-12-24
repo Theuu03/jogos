@@ -3,12 +3,26 @@ import type { Server as HttpServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { Server } from 'socket.io'
 import pg from 'pg'
+import { rootCertificates } from 'node:tls'
+
+function remoteDatabase(uri: string): pg.PoolConfig {
+  const url = new URL(uri)
+  // O pg substitui o objeto ssl quando a URI também traz opções TLS.
+  for (const key of ['ssl', 'sslmode', 'sslrootcert', 'sslcert', 'sslkey']) {
+    url.searchParams.delete(key)
+  }
+  const ca = process.env.SUPABASE_CA_CERT?.trim().replace(/\\n/g, '\n')
+  return {
+    connectionString: url.toString(),
+    ssl: { rejectUnauthorized: true, ca: ca ? [...rootCertificates, ca] : undefined }
+  }
+}
 
 export function createPool(options?: pg.PoolConfig) {
   const connectionString = process.env.DATABASE_URL?.trim()
   if (!options && !connectionString) throw Error('Configure DATABASE_URL')
   const pool = new pg.Pool({
-    ...(options ?? { connectionString, ssl: { rejectUnauthorized: true } }),
+    ...(options ?? remoteDatabase(connectionString!)),
     max: 3, connectionTimeoutMillis: 4000, query_timeout: 5000, allowExitOnIdle: true
   })
   pool.on('error', () => console.error('PostgreSQL indisponível'))
