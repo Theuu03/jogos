@@ -19,9 +19,9 @@ body {
   background:conic-gradient(var(--ink) 25%,transparent 0 50%,var(--ink) 0 75%,transparent 0) center/62px 62px;
   transform:rotate(-1.4deg) scale(1.08); transform-origin:right top;
 }
-header,.brand,button,form,.row { display:flex; align-items:center }
-header,form,.row { justify-content:space-between }
-header { padding:clamp(18px,3vw,40px) 5vw 0 }
+header,.brand,button,dialog form,.row { display:flex; align-items:center }
+header,dialog form,.row { justify-content:space-between }
+header { padding:clamp(14px,2vw,28px) 5vw 0 }
 .brand { font:bold 1.5rem "Arial Black",Arial,sans-serif; font-weight:1000; letter-spacing:-1.5px; gap:9px }
 button,input,dialog {
   font:inherit; color:inherit; background:var(--paper);
@@ -35,17 +35,13 @@ button svg { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejo
 .status { border-radius:40px; padding:10px 16px; font-weight:800 }
 i { width:13px; height:13px; background:var(--pink); border:2px solid; border-radius:50% }
 .ok { background:var(--mint) }
-main { display:grid; justify-items:center; margin:auto 0; padding:30px 0 65px }
-h1 { width:min(94vw,130vh,1250px); margin:0; line-height:0 }
+main { display:grid; justify-items:center; margin:auto 0; padding:8px 0 56px; gap:14px }
+h1 { width:min(90vw,68vh,640px); margin:0; line-height:0 }
 h1 span { position:absolute; clip-path:inset(100%); width:1px; height:1px; overflow:hidden }
 .art { width:100%; overflow:visible }
 .buddy { animation:bob 3s ease-in-out infinite }
 .second { animation-delay:-1.5s }
 @keyframes bob { 50% { transform:translateY(-10px) } }
-main p { font-size:clamp(19px,2vw,26px); letter-spacing:-.9px; margin:8px 0 26px; font-weight:800 }
-.invite { border-radius:20px 16px 22px 15px; font-size:19px; background:var(--ink); color:var(--paper); padding:17px 30px; box-shadow:0 5px var(--yellow),0 8px var(--ink); transform:rotate(-1deg) }
-.invite svg { color:var(--yellow) }
-input { padding:12px; margin-top:18px; width:min(350px,90vw) }
 dialog { width:min(380px,92vw); padding:24px; box-shadow:6px 8px var(--ink) }
 dialog::backdrop { background:#21193690 }
 dialog button { background:var(--pink); width:42px; height:42px; font-size:26px }
@@ -56,15 +52,61 @@ dialog p { font-weight:400; line-height:1.4 }
   .brand { font-size:19px; gap:4px }
   .brand img { width:34px; height:34px }
   .status { font-size:13px; gap:5px; padding:8px 10px }
-  h1 { width:137vw; margin:0 -18.5vw 30vw }
-  .art>path:first-child { display:none }
-  .art>g:nth-last-child(2) { transform:translate(309px,436px) scale(.92) }
-  .art>g:last-child { transform:translate(812px,436px) scale(-.92,.92) }
-  main p { margin-top:12px }
-  .invite { font-size:17px }
   #root::after { background-size:46px 46px }
 }
 @media(prefers-reduced-motion:reduce) {
   .buddy { animation:none }
   button { transition:none }
+}
+.panel {
+  background:var(--paper); border:3px solid; border-radius:25px 32px 23px 30px;
+  box-shadow:5px 7px var(--ink); width:min(456px,91vw); padding:24px 26px;
+  display:grid; gap:16px; text-align:center; grid-template-columns:100%;
+}
+.panel h2 { letter-spacing:-1px; font-size:clamp(21px,5.5vw,25px) }
+.profile { display:flex; align-items:center; gap:16px }
+.avatar { flex:none; width:82px; aspect-ratio:1; border:3px solid var(--ink); border-radius:50%; box-shadow:2px 3px var(--ink) }
+.fields { flex:1; min-width:0 }
+.panel input[type=text],input.code { width:100%; background:white; padding:10px 13px; box-shadow:none; border-radius:13px }
+.panel input:focus-visible,.custom:focus-within,.panel button:focus-visible { outline:3px solid #6346cb; outline-offset:3px }
+.colors { display:flex; justify-content:space-between; margin-top:12px }
+.colors button,.custom {
+  position:relative; display:grid; place-items:center; border-radius:50%; border:2px solid var(--ink);
+  width:min(12%,34px); aspect-ratio:1; padding:0; font:bold 18px Arial; box-shadow:0 2px var(--ink);
+}
+.custom { background:conic-gradient(var(--pink),var(--yellow),var(--mint),var(--lilac),var(--pink)); overflow:hidden }
+.custom input { position:absolute; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+.colors button[aria-pressed=true] { transform:translateY(-3px); box-shadow:0 4px var(--ink) }
+.choice { padding:9px 6px; width:100%; min-height:57px; font-weight:800; font-size:clamp(16px,4vw,19px);
+  background:var(--yellow); transform:rotate(-1deg); letter-spacing:-.5px; border-radius:16px 19px 15px 18px }
+.choice.mint { background:var(--mint); transform:rotate(1deg) }
+.choice:hover { transform:translateY(-3px) }
+.choice:active { transform:translateY(3px) }
+button:disabled { opacity:.6; cursor:wait; transform:none }
+.panel p { margin:4px 0; font-size:16px }
+[role=alert] { color:#9c1747 }
+.panel form { display:grid; grid-template-columns:100%; gap:14px }
+.back,.copy { background:none; border:none; box-shadow:none; justify-self:center; padding:7px 15px; text-decoration:underline; text-underline-offset:4px }
+.code { font:bold clamp(33px,9vw,52px) monospace; letter-spacing:.15em; text-indent:.15em; text-align:center; user-select:all }
+div.code { background:var(--yellow); transform:rotate(-2deg); border:3px solid; border-radius:16px; padding:6px }
+.players { padding:12px 0; border-block:2px dashed #21193640 }
+.players h3 { margin:0 0 10px; text-align:left; font-size:16px }
+.person { display:flex; align-items:center; gap:12px; padding:6px 0 }
+.person .avatar { width:42px; border-width:2px; box-shadow:none }
+.person strong { text-align:left; overflow-wrap:anywhere }
+.person small,.person button { margin-left:auto; background:var(--mint); border-radius:14px; padding:5px 10px }
+.person button { background:var(--pink); font:bold 20px Arial; box-shadow:0 2px; flex:none }
+@media(max-width:500px) {
+  .panel { padding:20px 15px; gap:15px }
+  .profile { gap:10px }
+  .avatar { width:16vw }
+  .choice { gap:6px }
+  .choice svg { width:29px }
+  h1 { width:95vw }
+  main { padding-top:22px; padding-bottom:45px }
+}
+@media(max-width:370px) {
+  .profile { flex-direction:column }
+  .fields { width:100% }
+  .choice { font-size:15px }
 }

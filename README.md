@@ -25,3 +25,11 @@ Importe a raiz do repositório na Vercel. Use as configurações do vercel.json 
 O primeiro acesso ao lobby cria app_jogos.presence em um esquema privado. O usuário do banco precisa poder criar esse esquema e a tabela. Cada instância atualiza sua contagem a cada 3 segundos enquanto houver conexões. Após interrupção abrupta, a contagem expira em 20 segundos. O Socket.IO reconecta automaticamente. Sem autenticação por enquanto.
 
 Após publicar, abra /api/status e espere {"database":true}. No PowerShell defina $env:TEST_URL com a origem HTTPS sem barra final e rode npm test em um lobby sem outras entradas ou saídas.
+
+## Perfis e salas
+
+O nome e a cor ficam na sessão da aba. No modo local os demais jogadores ficam no mesmo dispositivo. No modo online, o servidor gera um código de seis dígitos, inclusive com zeros iniciais. Qualquer pessoa com esse código pode entrar enquanto a sala estiver ativa.
+
+A primeira operação de sala cria app_jogos.players. A lista é sincronizada a cada dois segundos entre instâncias. Sair remove o perfil da sala. Se a conexão cair, o perfil continua ativo por 45 segundos desde a última atualização no banco. Sem jogadores ativos, o código deixa de dar acesso à sala. Registros inativos há mais de uma hora são limpos na inicialização do serviço de salas de uma nova instância.
+
+O teste rooms.test.mjs cria duas salas temporárias. Para testar a comunicação entre instâncias, aponte TEST_URL e SECOND_URL para dois servidores conectados ao mesmo banco de desenvolvimento.

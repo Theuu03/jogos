@@ -3,6 +3,7 @@ import type { Server as HttpServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { Server } from 'socket.io'
 import pg from 'pg'
+import { attachRooms } from './rooms.js'
 import { rootCertificates } from 'node:tls'
 
 function remoteDatabase(uri: string): pg.PoolConfig {
@@ -60,6 +61,7 @@ export function attachLobby(http: HttpServer, pool: pg.Pool, path = '/api/socket
       done(null, !origin || ['http://', 'https://'].some(prefix => origin === prefix + req.headers.host))
     }
   })
+  attachRooms(io, pool)
   const id = randomUUID()
   const sockets = io.of('/').sockets
   let timer: NodeJS.Timeout | undefined
