@@ -30,7 +30,7 @@ const vite = dev ? await (await import('vite')).createServer({
   server: { middlewareMode: true, hmr: { server: http, path: '/hmr' }, cors: false }
 }) : undefined
 app.use(vite?.middlewares ?? (await import('express')).default.static('dist/public'))
-http.listen(port, process.env.HOST || '0.0.0.0', () => console.log('AppJogos http://localhost:' + port))
+http.listen(port, process.env.HOST || '0.0.0.0', () => console.log('Algum Jogo http://localhost:' + port))
 async function shutdown() {
   await vite?.close()
   await io.close()

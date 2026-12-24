@@ -1,19 +1,70 @@
+:root {
+  --ink:#211936;
+  --paper:#fff9e9;
+  --lilac:#b7a2ff;
+  --yellow:#ffdc47;
+  --mint:#56e3b2;
+  --pink:#ff789d;
+  color:var(--ink);
+  font: 600 16px "Trebuchet MS", Arial, sans-serif;
+}
 * { box-sizing:border-box }
-body { color:#fafaff; font:16px system-ui }
-main { width:min(720px,92%); margin:7vh auto }
-header,div:not(#root) { display:flex; align-items:center }
-header { font-size:24px; font-weight:800; gap:10px; margin-bottom:32px }
-b { color:#b49bff; font-size:36px }
-small { font:bold 12px monospace; letter-spacing:2px }
-header small, span { margin-left:auto; color:#aaaac3 }
-section,article { border-radius:24px; padding:clamp(22px,5vw,40px); position:relative }
-section { background:linear-gradient(120deg,#5935c7,#936aff); overflow:hidden }
-h1 { font:bold 88px/1 monospace; margin:16px 0 }
-p { max-width:58%; margin:0; line-height:1.5 }
-svg { position:absolute; width:36%; right:4%; top:50%; transform:translateY(-50%) }
-article { background:#1b1d2b; margin-top:20px }
-h2 { font-size:19px; margin:0 0 16px }
-article div { border-top:1px solid #313346; padding:16px 0 }
-span { font:14px monospace }
-.ok { color:#70efc6 }
-.ok:before { content:'● '; font-size:12px }
+body {
+  margin:0;
+  background:radial-gradient(#24154022 1.15px,transparent 1.45px) center/23px 23px,var(--lilac);
+}
+#root { min-height:100svh; display:flex; flex-direction:column; overflow:hidden }
+#root::after {
+  content:""; height:clamp(26px,5vw,62px); margin-top:auto;
+  background:conic-gradient(var(--ink) 25%,transparent 0 50%,var(--ink) 0 75%,transparent 0) center/62px 62px;
+  transform:rotate(-1.4deg) scale(1.08); transform-origin:right top;
+}
+header,.brand,button,form,.row { display:flex; align-items:center }
+header,form,.row { justify-content:space-between }
+header { padding:clamp(18px,3vw,40px) 5vw 0 }
+.brand { font:bold 1.5rem "Arial Black",Arial,sans-serif; font-weight:1000; letter-spacing:-1.5px; gap:9px }
+button,input,dialog {
+  font:inherit; color:inherit; background:var(--paper);
+  border:3px solid var(--ink); border-radius:18px; box-shadow:0 4px var(--ink);
+}
+button { cursor:pointer; gap:10px; justify-content:center; transition:transform .16s }
+button:hover { transform:translateY(-3px) rotate(-2deg) }
+button:active { transform:translateY(3px); box-shadow:none }
+button:focus-visible { outline:4px solid white; outline-offset:5px }
+button svg { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:2.4 }
+.status { border-radius:40px; padding:10px 16px; font-weight:800 }
+i { width:13px; height:13px; background:var(--pink); border:2px solid; border-radius:50% }
+.ok { background:var(--mint) }
+main { display:grid; justify-items:center; margin:auto 0; padding:30px 0 65px }
+h1 { width:min(94vw,130vh,1250px); margin:0; line-height:0 }
+h1 span { position:absolute; clip-path:inset(100%); width:1px; height:1px; overflow:hidden }
+.art { width:100%; overflow:visible }
+.buddy { animation:bob 3s ease-in-out infinite }
+.second { animation-delay:-1.5s }
+@keyframes bob { 50% { transform:translateY(-10px) } }
+main p { font-size:clamp(19px,2vw,26px); letter-spacing:-.9px; margin:8px 0 26px; font-weight:800 }
+.invite { border-radius:20px 16px 22px 15px; font-size:19px; background:var(--ink); color:var(--paper); padding:17px 30px; box-shadow:0 5px var(--yellow),0 8px var(--ink); transform:rotate(-1deg) }
+.invite svg { color:var(--yellow) }
+input { padding:12px; margin-top:18px; width:min(350px,90vw) }
+dialog { width:min(380px,92vw); padding:24px; box-shadow:6px 8px var(--ink) }
+dialog::backdrop { background:#21193690 }
+dialog button { background:var(--pink); width:42px; height:42px; font-size:26px }
+h2 { margin:0 }
+dialog p { font-weight:400; line-height:1.4 }
+.row { border-top:2px dashed #21193640; padding:15px 0 }
+@media(max-width:660px) {
+  .brand { font-size:19px; gap:4px }
+  .brand img { width:34px; height:34px }
+  .status { font-size:13px; gap:5px; padding:8px 10px }
+  h1 { width:137vw; margin:0 -18.5vw 30vw }
+  .art>path:first-child { display:none }
+  .art>g:nth-last-child(2) { transform:translate(309px,436px) scale(.92) }
+  .art>g:last-child { transform:translate(812px,436px) scale(-.92,.92) }
+  main p { margin-top:12px }
+  .invite { font-size:17px }
+  #root::after { background-size:46px 46px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .buddy { animation:none }
+  button { transition:none }
+}

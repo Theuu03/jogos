@@ -1,3 +1,4 @@
+import { Art } from './Art.js'
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { io } from 'socket.io-client'
@@ -31,30 +32,58 @@ function Lobby() {
     const timer = setInterval(check, 15000)
     return () => { clearInterval(timer); socket.off().disconnect() }
   }, [])
-  return <main>
-    <header><b>⚄</b> AppJogos <small>LOBBY</small></header>
-    <section>
-      <small>● &nbsp; SESSÕES ONLINE</small>
-      <h1>{String(online).padStart(2,'0')}</h1>
-      <p>Abra o lobby em outro dispositivo para ver o contador mudar.</p>
-      <svg viewBox="0 0 200 160" aria-hidden="true">
-        <g transform="rotate(-14 100 80)">
-          <path fill="#302366" d="M20 44H36V28H164V44H180V124H164V140H132V124H116V108H84V124H68V140H36V124H20Z"/>
-          <path fill="#f4efff" d="M20 32H36V16H164V32H180V112H164V128H132V112H116V96H84V112H68V128H36V112H20Z"/>
-          <path fill="#302366" d="M52 38H68V54H84V70H68V86H52V70H36V54H52Z"/>
-          <path fill="#ff6088" d="M118 62h18v18h-18z"/>
-          <path fill="#7954ef" d="M140 40h18v18h-18z"/>
-        </g>
-      </svg>
-    </section>
-    <article><h2>Conexões</h2>
-      {(['API Express','PostgreSQL','Socket.IO']).map((name,i) => {
-        const ok = [api,db,online > 0][i]
-        return <div key={name}>{name}<span className={ok ? 'ok' : ''}>
+  const dialog = React.useRef<HTMLDialogElement>(null)
+  const [copied,setCopied] = useState(false)
+  const [manual,setManual] = useState(false)
+  const [connected,setConnected] = useState(false)
+  useEffect(() => {
+    const update = () => setConnected(socket.connected)
+    update()
+    socket.on('connect',update).on('disconnect',update)
+    return () => { socket.off('connect',update).off('disconnect',update) }
+  }, [])
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(()=>setCopied(false),2500)
+    return () => clearTimeout(timer)
+  }, [copied])
+  const link = location.origin
+  async function invite() {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+    } catch { setManual(true) }
+  }
+  return <>
+    <header>
+      <div className="brand"><img width="46" height="46" src="/dado.svg" alt=""/>Algum Jogo</div>
+      <button className="status" title="Ver conexões" aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}>
+        <i className={online && db ? 'ok' : ''}/>
+        {online && db ? online+' online' : !connected || db === false ? 'Offline' : 'Conectando…'}
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>
+      </button>
+    </header>
+    <main>
+      <h1><span>Algum Jogo</span><Art/></h1>
+      <p>O primeiro jogo vem aí!</p>
+      <button className="invite" onClick={invite} aria-live="polite">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path d={copied?'M4 12l6 6L21 6':'M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2'}/>
+        </svg>
+        {copied?'Link copiado!':'Copiar link do lobby'}
+      </button>
+      {manual && <input aria-label="Link do lobby" readOnly value={link} onFocus={e=>e.target.select()} autoFocus/>}
+    </main>
+    <dialog ref={dialog} aria-labelledby="title">
+      <form method="dialog"><h2 id="title">Conexões</h2><button aria-label="Fechar">×</button></form>
+      <p>O contador inclui cada aba aberta no lobby.</p>
+      {['API Express','PostgreSQL','Socket.IO'].map((name,i)=>{
+        const ok = [api,db,connected][i]
+        return <div className="row" key={name}>{name}<strong>
           {ok === undefined ? 'Aguardando' : ok ? i === 2 && ping !== undefined ? ping + ' ms' : 'Online' : 'Offline'}
-        </span></div>
+        </strong></div>
       })}
-    </article>
-  </main>
+    </dialog>
+  </>
 }
 createRoot(document.getElementById('root')!).render(<Lobby />)

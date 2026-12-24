@@ -4,7 +4,7 @@ import { io } from 'socket.io-client'
 import { once } from 'node:events'
 const url = process.env.TEST_URL || 'http://127.0.0.1:3000'
 test('Lobby, PostgreSQL e presença em tempo real', { timeout: 30000 }, async t => {
-  assert.match(await (await fetch(url)).text(), /AppJogos/)
+  assert.match(await (await fetch(url)).text(), /Algum Jogo/)
   assert.equal((await (await fetch(url + '/api/status')).json()).database, true)
   const connect = () => {
     const s = io(url, { path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'], forceNew: true })
