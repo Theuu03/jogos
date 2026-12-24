@@ -25,7 +25,7 @@ const pool = createPool(await database())
 await pool.query('SELECT 1')
 const app = createApi(pool)
 const http = createServer(app)
-const io = attachLobby(http, pool, '/api/socket-io/socket.io')
+const io = attachLobby(http, pool)
 const vite = dev ? await (await import('vite')).createServer({
   server: { middlewareMode: true, hmr: { server: http, path: '/hmr' }, cors: false }
 }) : undefined

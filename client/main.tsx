@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { io } from 'socket.io-client'
 import './style.css'
 
-const socket = io({ autoConnect: false, path: '/api/socket-io/socket.io', transports: ['websocket'] })
+const socket = io({ autoConnect: false, path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'] })
 function Lobby() {
   const [online, presence] = useState(0)
   const [api, setApi] = useState<boolean>()

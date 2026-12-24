@@ -7,7 +7,7 @@ test('Lobby, PostgreSQL e presença em tempo real', { timeout: 30000 }, async t 
   assert.match(await (await fetch(url)).text(), /AppJogos/)
   assert.equal((await (await fetch(url + '/api/status')).json()).database, true)
   const connect = () => {
-    const s = io(url, { path: '/api/socket-io/socket.io', transports: ['websocket'], forceNew: true })
+    const s = io(url, { path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'], forceNew: true })
     t.after(() => s.close())
     return s
   }

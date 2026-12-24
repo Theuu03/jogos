@@ -5,7 +5,7 @@ import { Server } from 'socket.io'
 import pg from 'pg'
 
 export function createPool(options?: pg.PoolConfig) {
-  const connectionString = process.env.DATABASE_URL
+  const connectionString = process.env.DATABASE_URL?.trim()
   if (!options && !connectionString) throw Error('Configure DATABASE_URL')
   const pool = new pg.Pool({
     ...(options ?? { connectionString, ssl: { rejectUnauthorized: true } }),
@@ -22,16 +22,25 @@ export function createApi(pool: pg.Pool) {
     try {
       await pool.query('SELECT 1')
       res.json({ database: true })
-    } catch {
-      res.status(503).json({ database: false })
+    } catch (error) {
+      const {code, message} = error as NodeJS.ErrnoException
+      const reason = /password authentication|wrong password/i.test(message) ? 'credentials'
+        : /tenant or user/i.test(message) ? 'tenant'
+        : /certificate|self.signed/i.test(message) ? 'tls'
+        : /timeout|timed out/i.test(message) ? 'timeout'
+        : /getaddrinfo/i.test(message) ? 'dns'
+        : /invalid url/i.test(message) ? 'uri'
+        : 'connection'
+      console.error('PostgreSQL', reason, code)
+      res.status(503).json({ database: false, reason })
     }
   })
   return app
 }
 
-export function attachLobby(http: HttpServer, pool: pg.Pool, path = '/socket.io') {
+export function attachLobby(http: HttpServer, pool: pg.Pool, path = '/api/socket-io') {
   const io = new Server(http, {
-    path, transports: ['websocket'], maxHttpBufferSize: 8192,
+    path, addTrailingSlash: false, transports: ['websocket'], maxHttpBufferSize: 8192,
     allowRequest(req, done) {
       const origin = req.headers.origin
       done(null, !origin || ['http://', 'https://'].some(prefix => origin === prefix + req.headers.host))
