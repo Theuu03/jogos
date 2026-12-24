@@ -33,3 +33,13 @@ O nome e a cor ficam na sessão da aba. No modo local os demais jogadores ficam 
 A primeira operação de sala cria app_jogos.players. A lista é sincronizada a cada dois segundos entre instâncias. Sair remove o perfil da sala. Se a conexão cair, o perfil continua ativo por 45 segundos desde a última atualização no banco. Sem jogadores ativos, o código deixa de dar acesso à sala. Registros inativos há mais de uma hora são limpos na inicialização do serviço de salas de uma nova instância.
 
 O teste rooms.test.mjs cria duas salas temporárias. Para testar a comunicação entre instâncias, aponte TEST_URL e SECOND_URL para dois servidores conectados ao mesmo banco de desenvolvimento.
+## Impostor
+
+Selecione Impostor com pelo menos três jogadores. Os dois modos precisam de conexão com o servidor. A primeira operação inicializa app_jogos.words, app_jogos.matches e app_jogos.shared_phone. Se a tabela de palavras estiver vazia, ela recebe a lista de words.ts. Para adicionar novas palavras, insira linhas na coluna word.
+
+- Em um celular, cada pessoa confirma seu nome para ver a carta e a oculta antes de passar o aparelho. A discussão acontece fora da tela. O grupo confirma a revelação e entrega o celular ao impostor. A chave da partida fica na sessão da aba e expira após 24 horas de inatividade.
+- Em vários celulares, o primeiro jogador ativo lidera a sala. Ninguém entra no meio da partida. Os votos são individuais e não é possível votar em si. Após todos votarem, o líder divulga as contagens. Empates não eliminam ninguém. Se um inocente for escolhido, continuar o elimina das próximas votações. Um líder eliminado ainda pode conduzir as etapas.
+- O impostor envia o palpite e libera o resultado para todos. A comparação ignora maiúsculas e acentos. A revanche sorteia o papel novamente e evita repetir a palavra anterior quando há alternativas.
+- Se alguém necessário à partida perder a sessão, o líder pode recomeçar com os presentes ou voltar ao lobby.
+
+A reserva de cada código usa um bloqueio transacional no PostgreSQL. Para forçar uma colisão em duas instâncias, execute npm run build e defina TEST_DATABASE_URL para um banco de teste antes de rodar node --test collision.test.mjs.

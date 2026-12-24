@@ -1,27 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import type {Socket} from 'socket.io-client'
+import { GamePicker } from './GamePicker.js'
+import { changeMatch, emptyMatch } from '../games.js'
+import { Avatar, contrast } from './Avatar.js'
+import { Impostor } from './Impostor.js'
+import type { RoundView } from '../impostor.js'
 
-type Profile = { name:string; color:string; me?:boolean }
+type Profile = { name:string; color:string; me?:boolean; leader?:boolean }
 type Room = { token:string; code:string }
 type Page = 'home'|'local'|'online'|'join'|'room'
 const colors = ['#ff789d','#ffdc47','#56e3b2','#4e53db','#a178ff','#211936']
 const names = ['Rosa','Amarelo','Menta','Azul','Lilás','Roxo escuro']
-
-function contrast(color:string) {
-  const [r,g,b] = color.slice(1).match(/../g)!.map(hex=>{
-    const v = parseInt(hex,16)/255
-    return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4
-  })
-  return r*.2126+g*.7152+b*.0722 > .179 ? '#000' : '#fff'
-}
-
-function Avatar({color}:{color:string}) {
-  return <svg className="avatar" aria-hidden="true" viewBox="0 0 80 80"
-    style={{background:color,fill:contrast(color)}}>
-    <circle cx="40" cy="28" r="16"/>
-    <path d="M8 80C8 35 72 35 72 80Z"/>
-  </svg>
-}
 
 function Editor({value,change,extra=false}:{value:Profile;change:(p:Profile)=>void;extra?:boolean}) {
   const {color,name} = value
@@ -49,7 +38,8 @@ function Players({players,remove}:{players:Profile[];remove?:(index:number)=>voi
   return <section className="players" aria-live="polite">
     <h3>Jogadores ({players.length})</h3>
     {players.map((p,i)=><div key={i} className="person">
-      <Avatar color={p.color}/><strong>{p.name}</strong>{p.me && <small>Você</small>}
+      <Avatar color={p.color}/><strong>{p.name}</strong>
+      {p.leader ? <small className="leader">♛ Líder{p.me?' · Você':''}</small> : p.me && <small>Você</small>}
       {remove && i>0 && <button aria-label={'Remover '+p.name} onClick={()=>remove(i)}>×</button>}
     </div>)}
   </section>
@@ -75,10 +65,15 @@ function save(key:string, value:unknown) {
 export function Play({socket}:{socket:Socket}) {
   const [profile,edit] = useState<Profile>(()=>read('profile',{name:'',color:colors[0]}))
   const [room,setRoom] = useState<Room|null>(()=>read('room',null))
-  const [page,setPage] = useState<Page>(room?'room':'home')
+  const [phone,setPhone] = useState<string|null>(()=>read('phone',null))
+  const [page,setPage] = useState<Page>(room?'room':phone?'local':'home')
+  const [round,setRound] = useState<RoundView|null>(null)
   const [code,setCode] = useState('')
   const [error,report] = useState('')
   const [players,setPlayers] = useState<Profile[]>([])
+  const [match,setMatch] = useState(emptyMatch)
+  const [localMatch,setLocalMatch] = useState(emptyMatch)
+  const leader = players.find(p=>p.leader)
   const [local,setLocal] = useState<Profile[]>(()=>read('local',[]))
   const [extra,setExtra] = useState({name:'',color:colors[1]})
   const [busy,setBusy] = useState(false)
@@ -90,22 +85,41 @@ export function Play({socket}:{socket:Socket}) {
     save('room',null)
     setRoom(null)
     setPlayers([])
+    setMatch(emptyMatch)
+    setRound(null)
     setCode('')
     go('online')
   }
 
-  async function request(action:string) {
+  function closePhone() {
+    save('phone',null)
+    setPhone(null)
+    setRound(null)
+    setLocalMatch({game:'impostor',started:false})
+    report('')
+  }
+  async function request(action:string, game?:string, move?:string,value?:unknown) {
     if (!socket.connected) return report('Sem conexão. Tente novamente em instantes.')
     setBusy(true)
     report('')
     try {
-      const data = action==='resume' ? room : {name:me.name,color:me.color,code}
+      const data = action==='resume' ? room : action==='phone' || action==='play'
+        ? {action:move,value,key:phone,id:round?.id,turn:round?.turn,poll:round?.poll,
+           people:action==='phone' && move==='start'?[me,...local]:undefined}
+        : {name:me.name,color:me.color,code,game}
       const result = await socket.timeout(10000).emitWithAck('room',action,data)
       if (result.error) {
         if (result.expired) reset()
         report(result.error)
+      } else if (action==='phone') {
+        if (move==='finish') closePhone()
+        else {
+          save('phone',result.key)
+          setPhone(result.key)
+          setRound(result.round)
+        }
       } else if (action==='leave') reset()
-      else {
+      else if (result.token) {
         save('room',result)
         setRoom(result)
         go('room')
@@ -118,13 +132,14 @@ export function Play({socket}:{socket:Socket}) {
     function online() {
       setConnected(true)
       if (room) void request('resume')
+      else if (phone) void request('phone',undefined,'resume')
       else report('')
     }
     function offline() { setConnected(false) }
     function expired() { reset();report('Sua sessão expirou. Entre novamente.') }
-    socket.on('connect',online).on('disconnect',offline).on('room:players',setPlayers).on('room:expired',expired)
-    return ()=>{socket.off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired)}
-  },[room])
+    socket.on('connect',online).on('disconnect',offline).on('room:players',setPlayers).on('room:expired',expired).on('room:match',setMatch).on('room:round',setRound)
+    return ()=>{socket.off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',setRound)}
+  },[room,phone])
   useEffect(()=>{save('local',local)},[local])
   function choose(mode:Page) {
     if (!me.name) return report('Digite seu nome para jogar.')
@@ -132,6 +147,18 @@ export function Play({socket}:{socket:Socket}) {
     go(mode)
   }
   const back = <button className="back" disabled={busy} onClick={()=>go(page==='join'?'online':'home')}>← Voltar</button>
+  if (phone || (page==='room' && round)) return <div className="panel">
+    {!connected ? <p>Reconectando…</p> : round ?
+      <Impostor key={[round.id,round.phase,round.turn,round.poll].join('-')} round={round}
+        leader={!!phone || !!leader?.me} busy={busy}
+        act={(move,value)=>{
+          if (!phone && move==='finish') void request('finish')
+          else void request(phone?'phone':'play',undefined,move,value)
+        }}/> : <p>Recuperando partida…</p>}
+    {error && <p role="alert">{error}</p>}
+    {phone && (error || !connected) && <button className="back" onClick={closePhone}>Voltar ao lobby</button>}
+    {!phone && !leader?.me && <button className="back" onClick={()=>connected?request('leave'):reset()}>Sair da sala</button>}
+  </div>
   return <div className="panel">
     {page==='home' && <>
       <Editor value={profile} change={p=>{edit(p);report('')}}/>
@@ -141,6 +168,7 @@ export function Play({socket}:{socket:Socket}) {
     </>}
     {page==='local' && <>
       <h2>Um único celular</h2>
+      {!localMatch.started && <>
       <Players players={[me,...local]} remove={i=>setLocal(local.filter((_,j)=>j!==i-1))}/>
       <form onSubmit={e=>{
         e.preventDefault()
@@ -152,7 +180,15 @@ export function Play({socket}:{socket:Socket}) {
         <Editor extra value={extra} change={setExtra}/>
         <button className="choice">+ Adicionar jogador</button>
       </form>
-      {back}
+      </>}
+      <GamePicker match={localMatch} busy={busy} count={1+local.length} send={(action,id)=>{
+        const next = changeMatch(localMatch,action,id,local.length+1)
+        if (typeof next==='string') return report(next)
+        report('')
+        if (next.started) void request('phone',undefined,'start')
+        else setLocalMatch(next)
+      }}/>
+      {!localMatch.started && back}
     </>}
     {page==='online' && <>
       <h2>Cada um no seu celular</h2>
@@ -178,7 +214,9 @@ export function Play({socket}:{socket:Socket}) {
         catch { report('Selecione o código acima para copiar.') }
       }}>{copied?'Copiado!':'Copiar código'}</button>
       {!connected ? <p>Reconectando…</p> : !players.length ? <p>Carregando jogadores…</p> : <Players players={players}/>}
-      {error && connected && <button className="choice" disabled={busy} onClick={()=>request('resume')}>Reconectar</button>}
+      {connected && leader && <GamePicker key={leader.me?'host':'guest'} match={match} count={players.length}
+        leader={leader.me?undefined:leader.name} busy={busy} send={request}/>}
+      {error && connected && !players.length && <button className="choice" disabled={busy} onClick={()=>request('resume')}>Reconectar</button>}
       <button className="back" disabled={busy} onClick={()=>connected?request('leave'):reset()}>Sair da sala</button>
     </>}
     {error && <p role="alert">{error}</p>}

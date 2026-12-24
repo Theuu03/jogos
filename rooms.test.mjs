@@ -10,6 +10,7 @@ test('Salas: validação, entrada, isolamento, reconexão e saída', {timeout:35
     t.after(()=>socket.close())
     await once(socket,'connect')
     socket.on('room:players', players=>{socket.players=players})
+    socket.on('room:match', match=>{socket.match=match})
     socket.request=(action,data)=>socket.timeout(8000).emitWithAck('room',action,data)
     return socket
   }
@@ -31,6 +32,24 @@ test('Salas: validação, entrada, isolamento, reconexão e saída', {timeout:35
   await Promise.all([waitFor(a,2),waitFor(b,2)])
   assert.deepEqual(a.players.map(p=>p.name),['Bia','Rui'])
   assert.equal(b.players[0].color,profile.color)
+  assert.ok(a.players[0].leader && a.players[0].me)
+  assert.ok(b.players[0].leader && !b.players[0].me)
+  const command = async (client,action,game)=>{
+    await new Promise(resolve=>setTimeout(resolve,350))
+    return client.request(action,{game,leader:true})
+  }
+  assert.match((await command(b,'select','fixture')).error,/líder/)
+  assert.match((await command(b,'start','fixture')).error,/líder/)
+  assert.match((await command(a,'start')).error,/Escolha/)
+  assert.match((await command(a,'select','unknown-id')).error,/indisponível/)
+  if (process.env.ROOM_FIXTURE === '1') {
+    assert.deepEqual(await command(a,'select','fixture'),{})
+    assert.deepEqual(await command(a,'start','fixture'),{})
+    for(let i=0;i<60 && !b.match?.started;i++) await new Promise(r=>setTimeout(r,100))
+    assert.deepEqual(b.match,{game:'fixture',started:true})
+    assert.match((await command(b,'finish')).error,/líder/)
+    assert.deepEqual(await command(a,'finish'),{})
+  }
   const c = await connect()
   assert.notEqual((await c.request('create',profile)).code,first.code)
   await waitFor(c,1)
@@ -38,9 +57,11 @@ test('Salas: validação, entrada, isolamento, reconexão e saída', {timeout:35
   const d = await connect()
   assert.equal((await d.request('resume',{token:join.token})).code,first.code)
   await waitFor(d,2)
-  await d.request('leave')
-  await waitFor(a,1)
   await a.request('leave')
+  await waitFor(d,1)
+  assert.ok(d.players[0].leader && d.players[0].me)
+  assert.match((await command(d,'select','unknown-id')).error,/indisponível/)
+  await d.request('leave')
   await c.request('leave')
   const e = await connect()
   assert.match((await e.request('join',{...profile,code:first.code})).error,/não encontrada/)

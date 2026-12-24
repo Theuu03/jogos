@@ -9,7 +9,7 @@
     "dev": "tsx watch local.ts --dev",
     "build": "tsc && vite build",
     "start": "node dist/local.js",
-    "test": "node --test --test-concurrency=1 smoke.test.mjs rooms.test.mjs"
+    "test": "node --test --test-concurrency=1 smoke.test.mjs rooms.test.mjs impostor.test.mjs collision.test.mjs"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

@@ -1,0 +1,49 @@
+import React, { useState } from 'react'
+import { games, type Command, type Match } from '../games.js'
+
+type Props = {
+  match: Match
+  count: number
+  leader?: string
+  busy?: boolean
+  send: (command: Command, id?: string) => void
+}
+
+export function GamePicker({match,count,leader,busy,send}:Props) {
+  const [open,setOpen] = useState(false)
+  const selected = games.find(g=>g.id===match.game)
+  const waiting = leader !== undefined
+  const missing = selected ? selected.minPlayers-count : 0
+
+  if (match.started) return <section className="picker" aria-live="polite">
+    <h2>{selected?.name ?? 'Partida em andamento'}</h2>
+    <p>Partida iniciada!</p>
+    {!waiting && <button className="choice" disabled={busy} onClick={()=>send('finish')}>Encerrar partida</button>}
+  </section>
+
+  if (waiting) return <section className="picker waiting" aria-live="polite">
+    <strong>{selected?.name ?? 'Aguardando escolha do jogo'}</strong>
+    <p>{leader} vai {selected?'iniciar a partida':'escolher o jogo'}.</p>
+  </section>
+
+  return <section className="picker" aria-label="Partida">
+    <button className="chooseGame" disabled={busy} aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <svg width="30" height="26" viewBox="0 0 36 26" aria-hidden="true">
+        <path fill="var(--paper)" d="M10 3h16q5 0 6 7l2 10q-1 7-7 2l-5-5h-8l-5 5q-6 5-7-2l2-10q1-7 6-7Z"/>
+        <path d="M8 11h6m-3-3v6m12-2h.5m3-3h.5"/>
+      </svg>
+      {selected?.name ?? 'Escolher jogo'}
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d={open?'M3 12l6-6 6 6':'M3 6l6 6 6-6'}/></svg>
+    </button>
+    {open && <div className="catalog">
+      {games.length===0 && <p>Os primeiros jogos chegam em breve!</p>}
+      {games.map(g=><button key={g.id} disabled={busy} aria-pressed={selected===g}
+        onClick={()=>{setOpen(false);send('select',g.id)}}>
+        {g.name}<small>{g.minPlayers}+ jogadores</small>
+      </button>)}
+    </div>}
+    {missing>0 && <p>{missing===1?'Falta 1 jogador':'Faltam '+missing+' jogadores'}.</p>}
+    <button className="choice mint" disabled={!selected || missing>0 || busy}
+      onClick={()=>send('start',selected?.id)}>Iniciar partida ▶</button>
+  </section>
+}

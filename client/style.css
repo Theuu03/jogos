@@ -110,3 +110,43 @@ div.code { background:var(--yellow); transform:rotate(-2deg); border:3px solid; 
   .fields { width:100% }
   .choice { font-size:15px }
 }
+.person .leader { background:var(--yellow); white-space:nowrap; border:2px solid; padding:4px 8px }
+.picker,.catalog { display:grid; gap:12px; min-width:0; overflow-wrap:anywhere }
+.chooseGame,.catalog button { padding:10px 14px; min-height:50px; text-align:left; font-size:17px }
+.chooseGame { background:var(--lilac); justify-content:flex-start }
+.chooseGame svg { flex:none }
+.chooseGame svg:last-child,.catalog small { margin-left:auto }
+.catalog button[aria-pressed=true] { background:var(--yellow) }
+.catalog p,.waiting { background:#b7a2ff42; border-radius:16px; padding:14px; line-height:1.35 }
+.waiting { gap:2px }
+.waiting p { font-weight:400 }
+.picker .choice { min-height:48px; transform:none }
+.picker button:disabled { cursor:not-allowed }
+@media(max-width:500px) {
+  main:has(.picker) h1 { width: min(75vw,315px) }
+  main:has(.picker) { padding-top:10px; gap:8px }
+  .panel:has(.picker) { gap:12px }
+}
+.impostor,.answers { display:grid; grid-template-columns:100%; gap:17px; align-items:center; overflow-wrap:anywhere }
+.impostor .badge,.chips span { display:flex; justify-self:center; align-items:center; gap:8px; border:2px solid var(--ink); border-radius:30px; padding:6px 14px; background:var(--pink) }
+.impostor .badge { transform:rotate(-3deg); box-shadow:1px 3px; font-size:18px; font-weight:900 }
+.impostor>.avatar { justify-self:center; width:86px }
+.impostor p,.impostor label { line-height:1.4; margin:0 }
+.impostor h2 { font-size:clamp(24px,6vw,30px) }
+.ticket { font-size:clamp(26px,6vw,35px); background:var(--yellow); padding:20px 10px; border:3px solid; border-radius:22px 15px; transform:rotate(-2deg); box-shadow:2px 4px; letter-spacing:-1px }
+.ticket.pink { background:var(--pink); transform:rotate(2deg) }
+.chips { display:flex; justify-content:center; flex-wrap:wrap; gap:8px }
+.chips span { background:white; padding:5px 10px 5px 5px; max-width:100% }
+.chips .avatar,.candidate .avatar { width:34px; border-width:2px; box-shadow:none }
+.chips .out { opacity:.65; text-decoration:line-through }
+.impostor .candidate { padding:8px 15px; justify-content:flex-start; background:#fff }
+.impostor .candidate[aria-pressed=true] { background:var(--yellow) }
+.impostor button:disabled { cursor:default; background:#e0dbec; color:#615975; opacity:1 }
+.impostor .back { justify-self:center; font-size:14px }
+.impostor form { display:grid; gap:15px; min-width:0; grid-template-columns:100% }
+.impostor .choice { white-space:normal; overflow-wrap:anywhere; min-width:0 }
+main:has(.impostor) h1 { width:min(70vw,355px) }
+@media(prefers-reduced-motion:no-preference) {
+  .ticket { animation:pop .28s ease-out }
+  @keyframes pop { from { scale:.8 } to { scale:1 } }
+}

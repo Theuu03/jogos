@@ -1,14 +1,18 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import type { Server, Socket } from 'socket.io'
+import { changeMatch, games, type Command, type Match } from './games.js'
+import { draw, interrupted, Invalid, move, view, type Move, type Round } from './impostor.js'
+import { sharedPhone } from './shared-phone.js'
+import { words } from './words.js'
 
 type Member = { code: string; token: string }
 type Player = Member & { name: string; color: string }
 const active = "seen > now() - interval '45 seconds'"
 const missing = 'Sala não encontrada. Confira o código.'
-class Invalid extends Error {}
+type State = Match & { round:Round|null }
 
-export function attachRooms(io: Server, pool: pg.Pool) {
+export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generateCode=()=>String(randomInt(1000000)).padStart(6,'0')) {
   const members = new Map<Socket, Member>()
   let schema: Promise<void> | undefined
   let timer: NodeJS.Timeout | undefined
@@ -22,8 +26,23 @@ export function attachRooms(io: Server, pool: pg.Pool) {
       color char(7) NOT NULL, joined timestamptz DEFAULT now(), seen timestamptz DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS players_code ON app_jogos.players(code);
-    DELETE FROM app_jogos.players WHERE seen < now() - interval '1 hour'
-  `).then(()=>{}).catch(error=>{ schema = undefined; throw error })
+    CREATE TABLE IF NOT EXISTS app_jogos.matches (
+      code char(6) PRIMARY KEY, game text, started boolean NOT NULL DEFAULT false
+    );
+    ALTER TABLE app_jogos.matches ADD COLUMN IF NOT EXISTS round jsonb;
+    CREATE TABLE IF NOT EXISTS app_jogos.words (word text PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS app_jogos.shared_phone (
+      id uuid PRIMARY KEY, state jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now()
+    );
+    DELETE FROM app_jogos.shared_phone WHERE updated < now() - interval '1 day';
+    DELETE FROM app_jogos.players WHERE seen < now() - interval '1 hour';
+    DELETE FROM app_jogos.matches m WHERE NOT EXISTS
+      (SELECT 1 FROM app_jogos.players p WHERE p.code=m.code)
+  `).then(async()=>{
+    await pool.query(`INSERT INTO app_jogos.words(word)
+      SELECT unnest($1::text[]) WHERE NOT EXISTS(SELECT 1 FROM app_jogos.words)
+      ON CONFLICT DO NOTHING`,[words])
+  }).catch(error=>{ schema = undefined; throw error })
 
   async function enter(action: string, data: Partial<Player>): Promise<Member> {
     await setup()
@@ -44,18 +63,66 @@ export function attachRooms(io: Server, pool: pg.Pool) {
     try {
       await db.query('BEGIN')
       for (let attempt = 0; attempt < 8; attempt++) {
-        const code = creating ? String(randomInt(1000000)).padStart(6,'0') : data.code!
+        const code = creating ? generateCode() : data.code!
         // Serializa criação e entrada pelo mesmo código, inclusive em instâncias diferentes.
         await db.query('SELECT pg_advisory_xact_lock(7821, $1::int)', [code])
         const exists = await db.query(`SELECT 1 FROM app_jogos.players WHERE code=$1 AND ${active} LIMIT 1`,[code])
         if (creating && exists.rowCount) continue
         if (!creating && !exists.rowCount) throw new Invalid(missing)
+        if (creating) {
+          await db.query(`INSERT INTO app_jogos.matches(code) VALUES($1)
+            ON CONFLICT (code) DO UPDATE SET game=NULL, started=false, round=NULL`,[code])
+        } else {
+          const match = await db.query('SELECT started FROM app_jogos.matches WHERE code=$1',[code])
+          if (match.rows[0]?.started) throw new Invalid('A partida já começou.')
+        }
         const token = randomUUID()
-        await db.query('INSERT INTO app_jogos.players(token,code,name,color) VALUES($1,$2,$3,$4)',[token,code,name,data.color])
+        await db.query(`INSERT INTO app_jogos.players(token,code,name,color,joined)
+          VALUES($1,$2,$3,$4,clock_timestamp())`,[token,code,name,data.color])
         await db.query('COMMIT')
         return { code, token }
       }
       throw Error('codes')
+    } catch (error) {
+      await db.query('ROLLBACK')
+      throw error
+    } finally { db.release() }
+  }
+
+  async function control(member:Member, action:Command|'play', game:unknown, input:Move) {
+    const db = await pool.connect()
+    const {code,token} = member
+    try {
+      await db.query('BEGIN')
+      await db.query('SELECT pg_advisory_xact_lock(7821, $1::int)',[code])
+      const { rows } = await db.query(`SELECT token,name,color FROM app_jogos.players
+        WHERE code=$1 AND ${active} ORDER BY joined,token FOR UPDATE`,[code])
+      const leader = rows[0]?.token===token
+      if (!rows.some(p=>p.token===token)) throw new Invalid(missing)
+      const result = await db.query<State>('SELECT game,started,round FROM app_jogos.matches WHERE code=$1',[code])
+      const state:State = result.rows[0] ?? {game:null,started:false,round:null}
+      let next:Match = state
+      let round = state.round
+      if (action==='play') {
+        if (!round || !input || round.id!==input.id) throw new Invalid('Partida encerrada.')
+        const actor = round.people.findIndex(p=>p.token===token)
+        const cancelled = interrupted(round,rows.map(p=>p.token))
+        if (input.action==='again' && leader && (round.phase==='result'||cancelled)) {
+          round=await draw(db,rows,round.word)
+        } else {
+          if (cancelled || actor<0) throw new Invalid('Um jogador saiu da partida.')
+          move(round,input,actor,leader,false)
+        }
+      } else {
+        if (!leader) throw new Invalid('Só o líder pode controlar a partida.')
+        const changed = changeMatch(state,action,game,rows.length,catalog)
+        if (typeof changed==='string') throw new Invalid(changed)
+        next=changed
+        round=next.started && next.game==='impostor' ? await draw(db,rows) : null
+      }
+      await db.query(`INSERT INTO app_jogos.matches(code,game,started,round) VALUES($1,$2,$3,$4)
+        ON CONFLICT (code) DO UPDATE SET game=excluded.game, started=excluded.started, round=excluded.round`,[code,next.game,next.started,round])
+      await db.query('COMMIT')
     } catch (error) {
       await db.query('ROLLBACK')
       throw error
@@ -70,7 +137,8 @@ export function attachRooms(io: Server, pool: pg.Pool) {
       await pool.query(`UPDATE app_jogos.players SET seen=now()
         WHERE token=ANY($1::uuid[]) AND ${active}
         AND seen < now() - interval '8 seconds'`, [list.map(p=>p.token)])
-      const { rows } = await pool.query<Player>(`SELECT code,token,name,color FROM app_jogos.players
+      const { rows } = await pool.query<Player & State>(`SELECT code,token,name,color,game,round,coalesce(started,false) AS started
+        FROM app_jogos.players LEFT JOIN app_jogos.matches USING(code)
         WHERE code=ANY($1::char(6)[]) AND ${active} ORDER BY joined,token`, [[...new Set(list.map(p=>p.code))]])
       for (const [socket, member] of members) {
         if (!list.includes(member)) continue
@@ -80,11 +148,16 @@ export function attachRooms(io: Server, pool: pg.Pool) {
           socket.emit('room:expired')
           continue
         }
-        const roster = players.map(({name,color,token})=>({name,color,me:token===member.token}))
-        const signature = JSON.stringify(roster)
+        const roster = players.map(({name,color,token},i)=>({name,color,me:token===member.token,leader:i===0}))
+        const {game,started,round} = players[0]
+        const personal = round ? view(round,round.people.findIndex(p=>p.token===member.token),
+          false,interrupted(round,players.map(p=>p.token))) : null
+        const signature = JSON.stringify([roster,game,started,personal])
         if (socket.data.last !== signature) {
           socket.data.last = signature
           socket.emit('room:players', roster)
+          socket.emit('room:match', {game,started})
+          socket.emit('room:round', personal)
         }
       }
     } catch { console.error('Erro ao atualizar salas') }
@@ -103,13 +176,21 @@ export function attachRooms(io: Server, pool: pg.Pool) {
     socket.on('disconnect', ()=>remove(socket))
     socket.on('room', async (action, data, ack)=>{
       if (typeof ack !== 'function') return
-      if (socket.data.busy || (action !== 'leave' && Date.now() < socket.data.next))
+      if (socket.data.busy || (['join','create'].includes(action) && Date.now() < socket.data.next))
         return ack({error:'Aguarde um instante e tente novamente.'})
       socket.data.busy = true
       socket.data.next = Date.now()+300
       try {
         const current = members.get(socket)
-        if (action === 'leave') {
+        if (action==='phone') {
+          await setup()
+          ack(await sharedPhone(pool,data))
+          return
+        } else if (action === 'select' || action === 'start' || action === 'finish' || action==='play') {
+          if (!current) throw new Invalid(missing)
+          await control(current,action,data?.game,data)
+          ack({})
+        } else if (action === 'leave') {
           if (current) await pool.query('DELETE FROM app_jogos.players WHERE token=$1',[current.token])
           remove(socket)
           ack({})
