@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: app-jogos
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jogos-db
+          property: connectionString
+databases:
+  - name: jogos-db
+    plan: free
+    ipAllowList: []
