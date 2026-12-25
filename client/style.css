@@ -150,3 +150,9 @@ main:has(.impostor) h1 { width:min(70vw,355px) }
   .ticket { animation:pop .28s ease-out }
   @keyframes pop { from { scale:.8 } to { scale:1 } }
 }
+.person .more { min-width:44px; min-height:40px; background:var(--lilac); letter-spacing:1px; font-size:16px }
+.manage>div { display:grid; justify-items:center; gap:16px; overflow-wrap:anywhere; grid-template-columns:100% }
+.manage .avatar { width:68px; border-width:3px; box-shadow:2px 3px var(--ink) }
+.person .manage button { width:100%; height:auto; margin:0; font:inherit; background:var(--yellow); box-shadow:0 4px var(--ink) }
+.person .manage .danger { background:var(--pink) }
+.person .manage .back { background:none; box-shadow:none }

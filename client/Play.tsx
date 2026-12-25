@@ -6,7 +6,9 @@ import { Avatar, contrast } from './Avatar.js'
 import { Impostor } from './Impostor.js'
 import type { RoundView } from '../impostor.js'
 
-type Profile = { name:string; color:string; me?:boolean; leader?:boolean }
+type Profile = { name:string; color:string; me?:boolean; leader?:boolean; id?:string }
+type Management = 'kick'|'transfer'
+type Manage = (action:Management,id:string)=>Promise<void>
 type Room = { token:string; code:string }
 type Page = 'home'|'local'|'online'|'join'|'room'
 const colors = ['#ff789d','#ffdc47','#56e3b2','#4e53db','#a178ff','#211936']
@@ -34,13 +36,41 @@ function Editor({value,change,extra=false}:{value:Profile;change:(p:Profile)=>vo
   </div>
 }
 
-function Players({players,remove}:{players:Profile[];remove?:(index:number)=>void}) {
+function PlayerMenu({player,manage,busy}:{player:Profile;manage:Manage;busy?:boolean}) {
+  const modal = React.useRef<HTMLDialogElement>(null)
+  const [action,choose] = useState<Management>()
+  const kick = action==='kick'
+  return <>
+    <button className="more" aria-label={'Gerenciar '+player.name} aria-haspopup="dialog" disabled={busy}
+      onClick={()=>{choose(undefined);modal.current?.showModal()}}>•••</button>
+    <dialog ref={modal} className="manage" aria-label={'Gerenciar '+player.name}>
+      <div>
+        <Avatar color={player.color}/>
+        <h2>{action ? kick?'Remover '+player.name+' da sala?':'Passar a liderança para '+player.name+'?' : player.name}</h2>
+        {action ? <>
+          <p>{kick?'Essa pessoa poderá entrar novamente com o código.':'Você continua na sala como participante e perde os controles de líder.'}</p>
+          <button className={'choice '+(kick?'danger':'')} onClick={()=>{
+            modal.current?.close()
+            void manage(action,player.id!)
+          }}>{kick?'Sim, remover':'Sim, transferir'}</button>
+        </> : <>
+          <button className="choice" onClick={()=>choose('transfer')}>♛ Tornar líder</button>
+          <button className="choice danger" onClick={()=>choose('kick')}>Remover da sala</button>
+        </>}
+        <button className="back" onClick={()=>modal.current?.close()}>Cancelar</button>
+      </div>
+    </dialog>
+  </>
+}
+
+function Players({players,remove,manage,busy}:{players:Profile[];remove?:(index:number)=>void;manage?:Manage;busy?:boolean}) {
   return <section className="players" aria-live="polite">
     <h3>Jogadores ({players.length})</h3>
-    {players.map((p,i)=><div key={i} className="person">
+    {players.map((p,i)=><div key={p.id??i} className="person">
       <Avatar color={p.color}/><strong>{p.name}</strong>
       {p.leader ? <small className="leader">♛ Líder{p.me?' · Você':''}</small> : p.me && <small>Você</small>}
       {remove && i>0 && <button aria-label={'Remover '+p.name} onClick={()=>remove(i)}>×</button>}
+      {manage && !p.me && p.id && <PlayerMenu player={p} manage={manage} busy={busy}/>}
     </div>)}
   </section>
 }
@@ -106,7 +136,7 @@ export function Play({socket}:{socket:Socket}) {
       const data = action==='resume' ? room : action==='phone' || action==='play'
         ? {action:move,value,key:phone,id:round?.id,turn:round?.turn,poll:round?.poll,
            people:action==='phone' && move==='start'?[me,...local]:undefined}
-        : {name:me.name,color:me.color,code,game}
+        : action==='kick'||action==='transfer' ? {target:value} : {name:me.name,color:me.color,code,game}
       const result = await socket.timeout(10000).emitWithAck('room',action,data)
       if (result.error) {
         if (result.expired) reset()
@@ -136,7 +166,10 @@ export function Play({socket}:{socket:Socket}) {
       else report('')
     }
     function offline() { setConnected(false) }
-    function expired() { reset();report('Sua sessão expirou. Entre novamente.') }
+    function expired(reason:string) {
+      reset()
+      report(reason==='removed'?'O líder removeu você da sala.':'Sua sessão expirou. Entre novamente.')
+    }
     socket.on('connect',online).on('disconnect',offline).on('room:players',setPlayers).on('room:expired',expired).on('room:match',setMatch).on('room:round',setRound)
     return ()=>{socket.off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',setRound)}
   },[room,phone])
@@ -213,7 +246,9 @@ export function Play({socket}:{socket:Socket}) {
         try { await navigator.clipboard.writeText(room.code);setCopied(true);setTimeout(()=>setCopied(false),2200) }
         catch { report('Selecione o código acima para copiar.') }
       }}>{copied?'Copiado!':'Copiar código'}</button>
-      {!connected ? <p>Reconectando…</p> : !players.length ? <p>Carregando jogadores…</p> : <Players players={players}/>}
+      {!connected ? <p>Reconectando…</p> : !players.length ? <p>Carregando jogadores…</p> :
+        <Players players={players} busy={busy} manage={leader?.me && !match.started ?
+          (action,id)=>request(action,undefined,undefined,id) : undefined}/>}
       {connected && leader && <GamePicker key={leader.me?'host':'guest'} match={match} count={players.length}
         leader={leader.me?undefined:leader.name} busy={busy} send={request}/>}
       {error && connected && !players.length && <button className="choice" disabled={busy} onClick={()=>request('resume')}>Reconectar</button>}

@@ -7,8 +7,9 @@ import { sharedPhone } from './shared-phone.js'
 import { words } from './words.js'
 
 type Member = { code: string; token: string }
-type Player = Member & { name: string; color: string }
-const active = "seen > now() - interval '45 seconds'"
+type Player = Member & { name: string; color: string; id:string; removed:boolean }
+const active = "NOT removed AND seen > now() - interval '45 seconds'"
+const order = 'promoted DESC, joined, token'
 const missing = 'Sala não encontrada. Confira o código.'
 type State = Match & { round:Round|null }
 
@@ -25,6 +26,10 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
       token uuid PRIMARY KEY, code char(6) NOT NULL, name text NOT NULL,
       color char(7) NOT NULL, joined timestamptz DEFAULT now(), seen timestamptz DEFAULT now()
     );
+    ALTER TABLE app_jogos.players
+      ADD COLUMN IF NOT EXISTS id uuid NOT NULL DEFAULT gen_random_uuid(),
+      ADD COLUMN IF NOT EXISTS promoted boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS removed boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS players_code ON app_jogos.players(code);
     CREATE TABLE IF NOT EXISTS app_jogos.matches (
       code char(6) PRIMARY KEY, game text, started boolean NOT NULL DEFAULT false
@@ -89,18 +94,32 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
     } finally { db.release() }
   }
 
-  async function control(member:Member, action:Command|'play', game:unknown, input:Move) {
+  async function control(member:Member, action:Command|'play'|'kick'|'transfer', game:unknown, input:Move & {target?:string}) {
     const db = await pool.connect()
     const {code,token} = member
     try {
       await db.query('BEGIN')
       await db.query('SELECT pg_advisory_xact_lock(7821, $1::int)',[code])
-      const { rows } = await db.query(`SELECT token,name,color FROM app_jogos.players
-        WHERE code=$1 AND ${active} ORDER BY joined,token FOR UPDATE`,[code])
+      const { rows } = await db.query(`SELECT id,token,name,color FROM app_jogos.players
+        WHERE code=$1 AND ${active} ORDER BY ${order} FOR UPDATE`,[code])
       const leader = rows[0]?.token===token
       if (!rows.some(p=>p.token===token)) throw new Invalid(missing)
       const result = await db.query<State>('SELECT game,started,round FROM app_jogos.matches WHERE code=$1',[code])
       const state:State = result.rows[0] ?? {game:null,started:false,round:null}
+      if (action==='kick' || action==='transfer') {
+        if (!leader) throw new Invalid('Só o líder pode gerenciar a sala.')
+        if (state.started) throw new Invalid('A partida já começou.')
+        const target = rows.find(p=>p.id===input?.target)
+        if (!target || target.token===token) throw new Invalid('Escolha outro jogador da sala.')
+        if (action==='kick') {
+          await db.query('UPDATE app_jogos.players SET removed=true WHERE token=$1',[target.token])
+        } else {
+          await db.query('UPDATE app_jogos.players SET promoted=(token=$1) WHERE code=$2 AND NOT removed',
+            [target.token,code])
+        }
+        await db.query('COMMIT')
+        return
+      }
       let next:Match = state
       let round = state.round
       if (action==='play') {
@@ -137,18 +156,19 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
       await pool.query(`UPDATE app_jogos.players SET seen=now()
         WHERE token=ANY($1::uuid[]) AND ${active}
         AND seen < now() - interval '8 seconds'`, [list.map(p=>p.token)])
-      const { rows } = await pool.query<Player & State>(`SELECT code,token,name,color,game,round,coalesce(started,false) AS started
+      const { rows } = await pool.query<Player & State>(`SELECT code,id,token,name,color,removed,game,round,coalesce(started,false) AS started
         FROM app_jogos.players LEFT JOIN app_jogos.matches USING(code)
-        WHERE code=ANY($1::char(6)[]) AND ${active} ORDER BY joined,token`, [[...new Set(list.map(p=>p.code))]])
+        WHERE (code=ANY($1::char(6)[]) AND ${active}) OR (removed AND token=ANY($2::uuid[]))
+        ORDER BY ${order}`, [[...new Set(list.map(p=>p.code))],list.map(p=>p.token)])
       for (const [socket, member] of members) {
         if (!list.includes(member)) continue
-        const players = rows.filter(p=>p.code===member.code)
+        const players = rows.filter(p=>p.code===member.code && !p.removed)
         if (!players.some(p=>p.token===member.token)) {
           remove(socket)
-          socket.emit('room:expired')
+          socket.emit('room:expired',rows.some(p=>p.token===member.token && p.removed)?'removed':'expired')
           continue
         }
-        const roster = players.map(({name,color,token},i)=>({name,color,me:token===member.token,leader:i===0}))
+        const roster = players.map(({id,name,color,token},i)=>({id,name,color,me:token===member.token,leader:i===0}))
         const {game,started,round} = players[0]
         const personal = round ? view(round,round.people.findIndex(p=>p.token===member.token),
           false,interrupted(round,players.map(p=>p.token))) : null
@@ -186,7 +206,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
           await setup()
           ack(await sharedPhone(pool,data))
           return
-        } else if (action === 'select' || action === 'start' || action === 'finish' || action==='play') {
+        } else if (['select','start','finish','play','kick','transfer'].includes(action)) {
           if (!current) throw new Invalid(missing)
           await control(current,action,data?.game,data)
           ack({})

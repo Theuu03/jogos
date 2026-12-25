@@ -10,6 +10,7 @@ async function connect(t,origin) {
   t.after(()=>s.close())
   s.on('room:round',r=>{s.r=r})
   s.on('room:match',m=>{s.match=m})
+  s.on('room:players',players=>{s.players=players})
   s.request=(action,data={})=>s.timeout(10000).emitWithAck('room',action,data)
   s.play=(action,value)=>s.request('play',{action,value,id:s.r.id,poll:s.r.poll})
   await once(s,'connect')
@@ -66,6 +67,9 @@ test('Impostor online: empate, eliminação, voto secreto, acerto e reinício',{
   await ok(host.request('select',{game:'impostor'}))
   await ok(host.request('start',{game:'impostor'}))
   await phase('cards')
+  for(const action of ['kick','transfer']) {
+    assert.match((await host.request(action,{target:host.players[1].id})).error,/já começou/)
+  }
   assert.ok(clients.every(s=>s.r.spy===undefined && !s.r.word && !JSON.stringify(s.r).includes('token')))
   assert.ok((await host.play('voteStart')).error)
   await Promise.all(clients.map(s=>ok(s.play('open'))))
