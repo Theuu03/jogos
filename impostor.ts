@@ -11,13 +11,17 @@ export type Round = {
 }
 export type Move = { id:string; action:string; value?:unknown; poll:number; turn:number }
 
-export async function draw(db:PoolClient,people:Person[],previous?:string):Promise<Round> {
+export async function draw(db:PoolClient,people:Person[],previous?:Round):Promise<Round> {
   if (people.length<3) throw new Invalid('O Impostor precisa de pelo menos três pessoas.')
-  const {rows} = await db.query('SELECT word FROM app_jogos.words ORDER BY (word = $1) ASC, random() LIMIT 1',[previous??''])
+  const {rows} = await db.query('SELECT word FROM app_jogos.words ORDER BY (word = $1) ASC, random() LIMIT 1',[previous?.word??''])
   if (!rows.length) throw new Invalid('O banco de palavras está vazio.')
+  // No celular compartilhado a ordem é fixa. Na sala, a lista pode mudar.
+  const lastToken=previous?.people[previous.spy].token
+  const excluded=lastToken ? people.findIndex(p=>p.token===lastToken) : previous?.spy
+  const candidates=people.map((_,i)=>i).filter(i=>i!==excluded)
   return {
     id:randomUUID(),people:people.map(({name,color,token})=>({name,color,token})),
-    word:rows[0].word, spy:randomInt(people.length), phase:'cards',
+    word:rows[0].word, spy:candidates[randomInt(candidates.length)], phase:'cards',
     seen:[],open:[],eliminated:[],poll:0,votes:{}
   }
 }

@@ -54,6 +54,13 @@ test('Impostor em um celular: cartas privadas, chute, resultado e revanche',{tim
   assert.equal(result.word,word)
   assert.equal(result.guess,'Chute')
   assert.notEqual((await next('again')).id,result.id)
+  const replay=[]
+  for(const person of people) {
+    replay.push(await next('open'))
+    await next('hide')
+  }
+  assert.equal(replay.filter(c=>c.spy!==undefined).length,1)
+  assert.ok(replay[spy].word && replay[spy].word!==word)
   await next('finish')
 })
 test('Impostor online: empate, eliminação, voto secreto, acerto e reinício',{timeout:120000},async t=>{
@@ -124,6 +131,10 @@ test('Impostor online: empate, eliminação, voto secreto, acerto e reinício',{
   await ok(host.play('again'))
   await phase('cards')
   assert.ok(clients.every(s=>!s.r.open && s.r.seen===0 && !s.r.people.some(p=>p.out)))
+  await Promise.all(clients.map(s=>ok(s.play('open'))))
+  await everyone(r=>r.open)
+  assert.equal(clients.filter(s=>s.r.spy!==undefined).length,1)
+  assert.ok(clients[spy].r.word && clients[spy].r.word!==word)
   await ok(host.request('finish'))
   await until(()=>clients.every(s=>s.r===null))
   await Promise.all(clients.map(s=>s.request('leave')))

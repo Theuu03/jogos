@@ -52,6 +52,8 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
   const step=seconds===0?reviewAt(r,now):undefined
   const author=step && r.players.find(p=>p.id===step.entry.player)
   const finished=seconds===0 && !step
+  const verdict=step?.result ? (approved(r,step.entry)?'accepted':'rejected') : undefined
+  const accepted=verdict==='accepted'
   useEffect(()=>{if(seconds===0) menu.current?.close()},[seconds===0])
   const queue=(r.challenges??[]).map(k=>r.entries[k]).filter(e=>e && e.player!==me && !r.reviews?.[e.id].voters.includes(me))
   const poll=queue[0]
@@ -98,11 +100,11 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
   </div>
 
   return <div className="alphabet" ref={shell}>
-    <div className="arena">
+    <div className="arena" data-verdict={verdict}>
       <div className="abar">
         <button onClick={()=>menu.current?.showModal()} aria-label="Ver placar e opções">☰</button>
         <div><small>ALFABETO</small><h2>{r.theme}</h2></div>
-        <strong className={seconds<=10?'urgent':''}>{step?(step.result?'✓':Math.ceil((step.deadline-now)/1000)+'s'):finished?'Fim':seconds>=60?'1:00':'0:'+String(seconds%60).padStart(2,'0')}</strong>
+        <strong className={seconds<=10?'urgent':''}>{step?(step.result?(accepted?'✓':'✕'):Math.ceil((step.deadline-now)/1000)+'s'):finished?'Fim':seconds>=60?'1:00':'0:'+String(seconds%60).padStart(2,'0')}</strong>
       </div>
       {!connected && <p role="status">Reconectando…</p>}
       {error && <p role="alert">{error}</p>}
@@ -117,7 +119,14 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
           <h2>{step.entry.word}</h2>
           {author && <div className="person"><Avatar color={author.color}/><strong>{author.name}{author.id===me?' (você)':''}</strong></div>}
           {step.result ? <>
-            <h3>{approved(r,step.entry)?'Valeu! +1 ponto':'Não valeu · 0 pontos'}</h3>
+            <div className="voteStamp">
+              <svg aria-hidden="true" viewBox="0 0 40 40">
+                <path d={accepted?'M6 21l10 10L34 9':'M9 9l22 22M31 9L9 31'}/>
+              </svg>
+              <div><h3>{accepted?'Valeu!':'Não valeu!'}</h3>
+                <strong>{accepted?'+1 ponto':'0 pontos'}</strong>
+              </div>
+            </div>
             <p>{step.vote?.yes??0} a favor · {(step.vote?.voters.length??0)-(step.vote?.yes??0)} contra</p>
           </> : <>
             {step.entry.player===me?<p>Sua palavra! A turma está votando.</p>:step.vote?.voters.includes(me)?<p>Voto confirmado!</p>:

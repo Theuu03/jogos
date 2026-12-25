@@ -153,7 +153,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
           const actor = round.people.findIndex(p=>p.token===token)
           const cancelled = interrupted(round,rows.map(p=>p.token))
           if (input.action==='again' && leader && (round.phase==='result'||cancelled)) {
-            round=await draw(db,rows,round.word)
+            round=await draw(db,rows,round)
           } else {
             if (cancelled || actor<0) throw new Invalid('Um jogador saiu da partida.')
             move(round,input,actor,leader,false)

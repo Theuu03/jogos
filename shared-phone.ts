@@ -33,7 +33,7 @@ export async function sharedPhone(pool:Pool,data:Request) {
         return {}
       }
       if (data.action==='again' && round.phase==='result' && data.id===round.id) {
-        round=await draw(db,round.people,round.word)
+        round=await draw(db,round.people,round)
       } else if (data.action!=='resume') move(round,data,0,true,true)
       await db.query('UPDATE app_jogos.shared_phone SET state=$2,updated=now() WHERE id=$1',[key,round])
     }
