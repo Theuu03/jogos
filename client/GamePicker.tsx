@@ -6,12 +6,14 @@ type Props = {
   count: number
   leader?: string
   busy?: boolean
-  send: (command: Command, id?: string) => void
+  local?: boolean
+  send: (command: Command, id?: string,variant?:string) => void
 }
 
-export function GamePicker({match,count,leader,busy,send}:Props) {
+export function GamePicker({match,count,leader,busy,send,local}:Props) {
   const [open,setOpen] = useState(false)
   const selected = games.find(g=>g.id===match.game)
+  const current = selected?.variants?.find(v=>v.id===match.variant) ?? selected?.variants?.[0]
   const waiting = leader !== undefined
   const missing = selected ? selected.minPlayers-count : 0
 
@@ -22,7 +24,8 @@ export function GamePicker({match,count,leader,busy,send}:Props) {
   </section>
 
   if (waiting) return <section className="picker waiting" aria-live="polite">
-    <strong>{selected?.name ?? 'Aguardando escolha do jogo'}</strong>
+    <strong>{selected?.name ?? 'Aguardando escolha do jogo'}{current && ' · '+current.name}</strong>
+    {current?.description && <p>{current.description}</p>}
     <p>{leader} vai {selected?'iniciar a partida':'escolher o jogo'}.</p>
   </section>
 
@@ -37,10 +40,16 @@ export function GamePicker({match,count,leader,busy,send}:Props) {
     </button>
     {open && <div className="catalog">
       {games.length===0 && <p>Os primeiros jogos chegam em breve!</p>}
-      {games.map(g=><button key={g.id} disabled={busy} aria-pressed={selected===g}
+      {games.filter(g=>!local || !g.onlineOnly).map(g=><button key={g.id} disabled={busy} aria-pressed={selected===g}
         onClick={()=>{setOpen(false);send('select',g.id)}}>
         {g.name}<small>{g.minPlayers}+ jogadores</small>
       </button>)}
+    </div>}
+    {selected && current && !open && <div className="variants">
+      <strong>Versão</strong>
+      <div>{selected.variants?.map(v=><button key={v.id} disabled={busy || selected.variants?.length===1}
+        aria-pressed={current===v} onClick={()=>send('select',selected.id,v.id)}>{v.name}</button>)}</div>
+      {current.description && <p>{current.description}</p>}
     </div>}
     {missing>0 && <p>{missing===1?'Falta 1 jogador':'Faltam '+missing+' jogadores'}.</p>}
     <button className="choice mint" disabled={!selected || missing>0 || busy}

@@ -43,3 +43,14 @@ Selecione Impostor com pelo menos três jogadores. Os dois modos precisam de con
 - Se alguém necessário à partida perder a sessão, o líder pode recomeçar com os presentes ou voltar ao lobby.
 
 A reserva de cada código usa um bloqueio transacional no PostgreSQL. Para forçar uma colisão em duas instâncias, execute npm run build e defina TEST_DATABASE_URL para um banco de teste antes de rodar node --test collision.test.mjs.
+
+## Alfabeto
+
+Disponível apenas com cada jogador no próprio celular. O líder escolhe entre duas versões para pelo menos dois jogadores. O Impostor continua com a versão Padrão.
+
+- **Só tema** usa um quadro de A a Z. A primeira resposta registrada em cada inicial ganha o espaço.
+- **Tema e letra** aceita palavras distintas com a inicial sorteada. O sorteio usa A, B, C, F, M, P, R, S e T para favorecer várias respostas por tema.
+
+A rodada começa após três segundos e dura um minuto. Cada resposta vale um ponto. Acentos e maiúsculas não diferenciam respostas. A validação do tema cabe ao grupo. O botão “Vale?” abre uma votação por até dez segundos, sem pausar a rodada, e registra o primeiro voto contrário. Se mais da metade dos participantes rejeitar a resposta antes do fim do tempo, a palavra sai e a pontuação é recalculada. Só há uma votação por vez e uma revisão por resposta. Empates mantêm a palavra.
+
+O servidor reserva a resposta com uma operação condicional no PostgreSQL. Os clientes da mesma instância recebem o quadro por Socket.IO após a gravação. As demais instâncias consultam as salas ativas a cada 180 ms durante a rodada. O teste alphabet.test.mjs inclui uma rodada completa de 60 segundos.

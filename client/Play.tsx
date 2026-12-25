@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import type {Socket} from 'socket.io-client'
 import { GamePicker } from './GamePicker.js'
 import { changeMatch, emptyMatch } from '../games.js'
+import { AlphabetGame } from './Alphabet.js'
+import type { Alphabet } from '../alphabet-model.js'
 import { Avatar, contrast } from './Avatar.js'
 import { Impostor } from './Impostor.js'
 import type { RoundView } from '../impostor.js'
@@ -97,6 +99,8 @@ export function Play({socket}:{socket:Socket}) {
   const [room,setRoom] = useState<Room|null>(()=>read('room',null))
   const [phone,setPhone] = useState<string|null>(()=>read('phone',null))
   const [page,setPage] = useState<Page>(room?'room':phone?'local':'home')
+  const [board,setBoard]=useState<Alphabet|null>(null)
+  const [offset,setOffset]=useState(0)
   const [round,setRound] = useState<RoundView|null>(null)
   const [code,setCode] = useState('')
   const [error,report] = useState('')
@@ -115,6 +119,7 @@ export function Play({socket}:{socket:Socket}) {
     save('room',null)
     setRoom(null)
     setPlayers([])
+    setBoard(null)
     setMatch(emptyMatch)
     setRound(null)
     setCode('')
@@ -134,9 +139,9 @@ export function Play({socket}:{socket:Socket}) {
     report('')
     try {
       const data = action==='resume' ? room : action==='phone' || action==='play'
-        ? {action:move,value,key:phone,id:round?.id,turn:round?.turn,poll:round?.poll,
+        ? {action:move,value,key:phone,id:board?.id ?? round?.id,turn:round?.turn,poll:round?.poll,
            people:action==='phone' && move==='start'?[me,...local]:undefined}
-        : action==='kick'||action==='transfer' ? {target:value} : {name:me.name,color:me.color,code,game}
+        : action==='kick'||action==='transfer' ? {target:value} : {name:me.name,color:me.color,code,game,variant:move}
       const result = await socket.timeout(10000).emitWithAck('room',action,data)
       if (result.error) {
         if (result.expired) reset()
@@ -165,13 +170,15 @@ export function Play({socket}:{socket:Socket}) {
       else if (phone) void request('phone',undefined,'resume')
       else report('')
     }
+    function updateBoard(data:Alphabet|null,time:number){setBoard(data);setOffset(time-Date.now())}
+    socket.on('alphabet:board',updateBoard)
     function offline() { setConnected(false) }
     function expired(reason:string) {
       reset()
       report(reason==='removed'?'O líder removeu você da sala.':'Sua sessão expirou. Entre novamente.')
     }
     socket.on('connect',online).on('disconnect',offline).on('room:players',setPlayers).on('room:expired',expired).on('room:match',setMatch).on('room:round',setRound)
-    return ()=>{socket.off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',setRound)}
+    return ()=>{socket.off('alphabet:board',updateBoard).off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',setRound)}
   },[room,phone])
   useEffect(()=>{save('local',local)},[local])
   function choose(mode:Page) {
@@ -180,6 +187,9 @@ export function Play({socket}:{socket:Socket}) {
     go(mode)
   }
   const back = <button className="back" disabled={busy} onClick={()=>go(page==='join'?'online':'home')}>← Voltar</button>
+  if(page==='room' && board && leader) return <AlphabetGame key={board.id} board={board} socket={socket}
+    me={players.find(p=>p.me)?.id??''} leader={!!leader.me} busy={busy} connected={connected} offset={offset} error={error}
+    command={action=>action==='again'?request('play',undefined,'again'):request(action)}/>
   if (phone || (page==='room' && round)) return <div className="panel">
     {!connected ? <p>Reconectando…</p> : round ?
       <Impostor key={[round.id,round.phase,round.turn,round.poll].join('-')} round={round}
@@ -214,7 +224,7 @@ export function Play({socket}:{socket:Socket}) {
         <button className="choice">+ Adicionar jogador</button>
       </form>
       </>}
-      <GamePicker match={localMatch} busy={busy} count={1+local.length} send={(action,id)=>{
+      <GamePicker local match={localMatch} busy={busy} count={1+local.length} send={(action,id)=>{
         const next = changeMatch(localMatch,action,id,local.length+1)
         if (typeof next==='string') return report(next)
         report('')

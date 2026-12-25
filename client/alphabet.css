@@ -1,0 +1,70 @@
+.variants { display:grid; gap:9px; padding:9px 0 }
+.variants>div { display:flex; gap:10px; justify-content:center }
+.variants button { background:var(--paper); padding:9px 14px; border-radius:22px; box-shadow:0 3px }
+.variants button[aria-pressed=true] { background:var(--yellow); opacity:1; cursor:default; transform:rotate(-2deg) }
+.variants p { font-size:15px }
+body:has(.alphabet) { overflow:hidden }
+#root:has(.alphabet) header,#root:has(.alphabet) h1,#root:has(.alphabet)::after { display:none }
+.alphabet { position:fixed; inset:0; height:100dvh; z-index:2; background:inherit; padding:10px 12px max(12px,env(safe-area-inset-bottom)) }
+.arena { max-width:880px; height:100%; display:flex; flex-direction:column; margin:auto; gap:8px }
+.arena>p { margin:0 }
+.abar,.asummary,.answerBar,.letter,.ballot>div { display:flex; align-items:center; gap:8px }
+.abar,.asummary { justify-content:space-between; text-align:center }
+.abar button { width:43px; height:42px; font-size:23px; border-radius:14px }
+.abar small { font-weight:900; letter-spacing:2px; font-size:11px }
+.abar h2 { letter-spacing:-1px; line-height:1.05; font-size:clamp(19px,4vw,30px) }
+.abar>strong { background:var(--yellow); border:3px solid; border-radius:16px; padding:8px; font:bold 20px monospace; transform:rotate(3deg); box-shadow:0 3px }
+.abar .urgent { background:var(--pink) }
+.asummary { font-size:14px; padding:3px 2px }
+.asummary b { font-size:13px }
+.alerts { display:grid; grid-template-columns: minmax(0,1fr) minmax(162px,1fr); gap:6px; align-items:center; min-height:58px }
+.notice { font-size:14px; line-height:1.2; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
+.notice:not(:empty) { background:#ffffff80; padding:5px 8px; border-radius:10px }
+.ballot { background:var(--paper); border:2px solid; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; padding:3px 6px 5px; border-radius:12px; font-size:13px }
+.ballot strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.ballot>div,.ballot span { grid-column:1/-1; min-height:28px }
+.ballot button { background:var(--mint); font-size:13px; border-width:2px; min-height:29px; flex:1; padding:0 3px; box-shadow:0 2px; white-space:nowrap }
+.ballot button+button { background:var(--pink) }
+.letters { overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; padding:4px 3px 8px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; grid-auto-rows:minmax(54px,auto); align-content:start }
+.letter { border:2px solid; border-radius:14px 17px 12px 16px; background:var(--paper); box-shadow:1px 3px; gap:6px; padding:6px 9px }
+.letter>b { font-weight:1000; font-size:21px; transform:rotate(-5deg) }
+.letter:not(.filled) { justify-content:center }
+.letter.filled { background:var(--mint) }
+.letter>div { display:grid; min-width:0; overflow-wrap:anywhere; gap:2px; font-size:15px }
+.letter small { font-size:12px }
+.letter button { margin-left:auto; padding:6px; border-radius:10px; border-width:2px; box-shadow:0 2px; font-size:13px }
+.letters>p { grid-column:1/-1; align-self:center; text-align:center; opacity:.78 }
+.answerBar { flex:none; padding:5px 0; gap:10px }
+.answerBar input,.answerBar button { height:51px; padding:0 14px }
+.answerBar input { flex:1; min-width:0; background:white; font-size:17px }
+.answerBar button { background:var(--yellow); font-size:17px; transform:rotate(-1deg) }
+.ready,.finalBoard { flex:1; display:grid; place-content:center; justify-items:center; text-align:center; gap:16px; overflow:auto; align-content:safe center }
+.ready b { background:var(--yellow); font:1000 85px Arial; transform:rotate(-6deg); line-height:1.3; width:120px; border:4px solid; border-radius:45% 55% 47% 58%; box-shadow:4px 6px }
+.ready p { max-width:320px }
+.finalBoard { padding:12px 8px 18px }
+.finalBoard .panel { width:min(88vw,430px); overflow-wrap:anywhere }
+.rank { overflow:auto; max-height:40dvh }
+.rank .person small { white-space:nowrap }
+.scoreMenu button { width:100%; height:auto; font:inherit }
+.scoreMenu .back { background:none; margin-top:14px }
+@media(max-width:680px) {
+  .letters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .letter { padding:6px; gap:5px }
+  .letter>div { font-size:14px }
+  .letter button { font-size:12px; padding:6px 3px }
+  .stream { grid-template-columns:100% }
+  .stream .letter { padding:7px 12px; gap:12px }
+}
+@media(max-height:560px) {
+  .alphabet { padding:5px 9px 7px }
+  .arena { gap:3px }
+  .abar small { display:none }
+  .abar h2 { font-size:18px }
+  .abar button,.abar>strong { height:33px; font-size:16px; padding:4px }
+  .alerts { min-height:24px }
+  .asummary { font-size:12px; padding-top:6px }
+  .answerBar input,.answerBar button { height:43px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ready b { animation:pop .24s ease-out }
+}

@@ -1,0 +1,163 @@
+import React, { useEffect, useRef, useState } from 'react'
+import type { Socket } from 'socket.io-client'
+import { letters, initial, normalize, standings, type Alphabet, type AlphabetAction } from '../alphabet-model.js'
+import { Avatar } from './Avatar.js'
+import './alphabet.css'
+
+type Props = {
+  board:Alphabet; socket:Socket; me:string; leader:boolean; busy:boolean
+  connected:boolean; offset:number; error:string; command:(action:'again'|'finish'|'leave')=>void
+}
+
+export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,error,command}:Props) {
+  const field = useRef<HTMLInputElement>(null)
+  const shell = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDialogElement>(null)
+  const [clock,setClock]=useState(Date.now)
+  const [delta,setDelta]=useState(offset)
+  const [word,setWord]=useState('')
+  const [warning,warn]=useState({text:'',until:0,notice:0})
+  const [review,showReview]=useState(false)
+  const [pending,setPending]=useState(false)
+  useEffect(()=>{
+    const tick=()=>setClock(Date.now())
+    const timer=setInterval(tick,100)
+    const resize=()=>{
+      const v=window.visualViewport
+      if(!v || !shell.current) return
+      shell.current.style.height=v.height+'px'
+      shell.current.style.top=v.offsetTop+'px'
+    }
+    resize()
+    window.visualViewport?.addEventListener('resize',resize)
+    window.visualViewport?.addEventListener('scroll',resize)
+    return ()=>{
+      clearInterval(timer)
+      window.visualViewport?.removeEventListener('resize',resize)
+      window.visualViewport?.removeEventListener('scroll',resize)
+    }
+  },[])
+  useEffect(()=>{
+    if(!connected) return
+    let live=true
+    const before=Date.now()
+    socket.timeout(4000).emitWithAck('alphabet:time').then(server=>{
+      if(live) setDelta(server-(Date.now()+before)/2)
+    }).catch(()=>{})
+    return ()=>{live=false}
+  },[socket,connected])
+  const now=clock+delta
+  const countdown=Math.ceil((r.starts-now)/1000)
+  const seconds=Math.max(0,Math.ceil((r.ends-now)/1000))
+  const finished=seconds===0
+  const poll=r.poll && r.poll.until>now?r.poll:undefined
+  const ranking=standings(r)
+  const winners=ranking.filter(p=>p.points===ranking[0].points)
+  const mine=ranking.find(p=>p.id===me)
+  const notice=warning.until>clock && warning.notice===(r.notice?.at??0)
+    ? warning.text:r.notice && now-r.notice.at<2600?r.notice.text:''
+  const message=(text:string)=>warn({text,until:Date.now()+2000,notice:r.notice?.at??0})
+
+  async function send(action:AlphabetAction['action'],data:Partial<AlphabetAction>) {
+    if (!socket.connected) return message('Reconectando…')
+    if(action!=='word') setPending(true)
+    try {
+      const result=await socket.timeout(5000).emitWithAck('alphabet:action',{id:r.id,action,...data})
+      if(result.error) message(result.error)
+    } catch { message('Sem resposta. Confira o quadro.') }
+    finally { if(action!=='word') setPending(false) }
+  }
+  const keep=(e:React.PointerEvent)=>{if(document.activeElement===field.current)e.preventDefault()}
+  const submit=(e:React.FormEvent)=>{
+    e.preventDefault()
+    field.current?.focus({preventScroll:true})
+    const text=word.trim()
+    if(!text || finished || countdown>0) return
+    if (r.letter && initial(text)!==r.letter) return message('Comece com '+r.letter+'.')
+    if(r.entries[r.letter?normalize(text):initial(text)]) {
+      field.current?.select()
+      return message(r.letter?'Essa palavra já foi enviada.':initial(text)+' já foi preenchida.')
+    }
+    setWord('')
+    warn({text:'',until:0,notice:0})
+    void send('word',{word:text})
+  }
+  const scores=<div className="rank">
+    {ranking.map(p=><div className="person" key={p.id}>
+      <Avatar color={p.color}/><strong>{p.name}{p.id===me?' (você)':''}</strong>
+      <small>{p.points} pt{p.points===1?'':'s'}</small>
+    </div>)}
+  </div>
+
+  return <div className="alphabet" ref={shell}>
+    <div className="arena">
+      <div className="abar">
+        <button onClick={()=>menu.current?.showModal()} aria-label="Ver placar e opções">☰</button>
+        <div><small>ALFABETO</small><h2>{r.theme}</h2></div>
+        <strong className={seconds<=10?'urgent':''}>{finished?'Fim':seconds>=60?'1:00':'0:'+String(seconds%60).padStart(2,'0')}</strong>
+      </div>
+      {!connected && <p role="status">Reconectando…</p>}
+      {error && <p role="alert">{error}</p>}
+      {countdown>0 ? <div className="ready">
+        <h2>Prepare-se!</h2>
+        <b key={countdown}>{Math.min(3,countdown)}</b>
+        {r.letter && <strong>Letra {r.letter}</strong>}
+        <p>{r.letter?'Escreva palavras do tema que comecem com '+r.letter+'.':'Envie uma palavra do tema para cada letra livre.'}</p>
+      </div> : finished && !review ? <div className="finalBoard">
+        <div className="panel">
+          <h2>{!ranking[0].points?'Ninguém pontuou!':winners.length>1?'Empate!':winners[0].name+' venceu!'}</h2>
+          {scores}
+          <button className="copy" onClick={()=>showReview(true)}>Ver palavras</button>
+          {leader ? <>
+            <button className="choice mint" disabled={busy || !connected} onClick={()=>command('again')}>Jogar de novo</button>
+            <button className="back" disabled={busy || !connected} onClick={()=>command('finish')}>Voltar ao lobby</button>
+          </> : <p>Aguardando o líder da sala.</p>}
+        </div>
+      </div> : <>
+        <div className="asummary">
+          <span>{mine?.points??0} pts</span><b>{r.letter?'Letra '+r.letter:'Só tema'}</b>
+          <span>{Object.keys(r.entries).length}{r.letter?' palavras':'/26'}</span>
+        </div>
+        {!finished && <div className="alerts">
+          <div aria-live="polite" className="notice" title={notice}>{notice}</div>
+          {poll && <div className="ballot">
+            <strong title={r.entries[poll.letter].word}>{r.entries[poll.letter].word}?</strong>
+            <small>{Math.ceil((poll.until-now)/1000)}s</small>
+            {me in poll.votes?<span>Votou · {Object.keys(poll.votes).length}/{r.players.length}</span>:
+              <div>{[true,false].map(valid=><button disabled={pending} key={String(valid)} onPointerDown={keep}
+                onClick={()=>send('vote',{entry:poll.entry,valid})}>{valid?'Vale':'Não vale'}</button>)}</div>}
+          </div>}
+        </div>}
+        <div className={'letters'+(r.letter?' stream':'')}>
+          {r.letter && !Object.keys(r.entries).length && <p>Quem vai mandar a primeira palavra com {r.letter}?</p>}
+          {(r.letter?Object.keys(r.entries).sort((a,b)=>r.entries[b].seq-r.entries[a].seq):letters).map(l=>{
+            const e=r.entries[l]
+            const player=e && r.players.find(p=>p.id===e.player)
+            return <div key={l} className={'letter'+(e?' filled':'')}>
+              <b>{r.letter||l}</b>
+              {e && <>
+                <div><strong>{e.word}</strong><small>{player?.name}</small></div>
+                {!finished && !e.reviewed && me!==e.player && <button title="Questionar a palavra" onPointerDown={keep}
+                  aria-label={'Vale '+e.word+'?'} disabled={!!poll || pending} onClick={()=>send('challenge',{entry:e.id})}>Vale?</button>}
+              </>}
+            </div>
+          })}
+        </div>
+        {finished?<button className="choice" onClick={()=>showReview(false)}>Voltar ao placar</button>:
+        <form className="answerBar" onSubmit={submit}>
+          <input ref={field} aria-label="Sua palavra" placeholder="Digite uma palavra…" autoComplete="off"
+            autoCorrect="off" spellCheck={false} enterKeyHint="send" maxLength={40} value={word} onChange={e=>setWord(e.target.value)}/>
+          <button type="submit" disabled={!connected} onPointerDown={keep}>Enviar ↑</button>
+        </form>}
+      </>}
+      <dialog ref={menu} className="scoreMenu">
+        <h2>Placar</h2>{scores}
+        <p>Uma palavra por letra. Use “Vale?” para votar contra. A maioria da turma decide em até 10 segundos.</p>
+        <button className="choice mint" onClick={()=>menu.current?.close()}>Fechar</button>
+        <button className="back" disabled={busy} onClick={()=>{
+          if(confirm(leader?'Encerrar a partida para todos?':'Sair da sala?')) command(leader?'finish':'leave')
+        }}>{leader?'Encerrar partida':'Sair da sala'}</button>
+      </dialog>
+    </div>
+  </div>
+}
