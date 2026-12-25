@@ -16,7 +16,7 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
   const [clock,setClock]=useState(Date.now)
   const [delta,setDelta]=useState(offset)
   const [word,setWord]=useState('')
-  const [warning,warn]=useState({text:'',until:0,notice:0})
+  const [warning,warn]=useState({text:'',until:0})
   const [review,showReview]=useState(false)
   const [pending,setPending]=useState(false)
   useEffect(()=>{
@@ -58,9 +58,9 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
   const ranking=standings(r,finished)
   const winners=ranking.filter(p=>p.points===ranking[0].points)
   const mine=ranking.find(p=>p.id===me)
-  const notice=warning.until>clock && warning.notice===(r.notice?.at??0)
-    ? warning.text:r.notice && now-r.notice.at<2600?r.notice.text:''
-  const message=(text:string)=>warn({text,until:Date.now()+2000,notice:r.notice?.at??0})
+  const [onlyFree,setOnlyFree]=useState(false)
+  const message=(text:string)=>warn({text,until:Date.now()+2000})
+  const visibleLetters=onlyFree && !finished?letters.filter(l=>!r.entries[l]):letters
 
   async function send(action:AlphabetAction['action'],data:Partial<AlphabetAction>) {
     if (!socket.connected) return message('Reconectando…')
@@ -78,12 +78,16 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
     const text=word.trim()
     if(!text || !seconds || countdown>0) return
     if (r.letter && initial(text)!==r.letter) return message('Comece com '+r.letter+'.')
+    if(r.banned?.includes(normalize(text))) {
+      field.current?.select()
+      return message('Palavra removida nesta rodada.')
+    }
     if(r.entries[r.letter?normalize(text):initial(text)]) {
       field.current?.select()
       return message(r.letter?'Essa palavra já foi enviada.':initial(text)+' já foi preenchida.')
     }
     setWord('')
-    warn({text:'',until:0,notice:0})
+    warn({text:'',until:0})
     void send('word',{word:text})
   }
   const scores=<div className="rank">
@@ -139,7 +143,8 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
           <span>{Object.keys(r.entries).length}{r.letter?' palavras':'/26'}</span>
         </div>
         {!finished && <div className="alerts">
-          <div aria-live="polite" className="notice" title={notice}>{notice}</div>
+          <div>{!r.letter && <button className="freeFilter" aria-pressed={onlyFree} onPointerDown={keep}
+            onClick={()=>setOnlyFree(v=>!v)}>Só letras livres {onlyFree?'✓':'○'}</button>}</div>
           {poll && <div className="ballot">
             <strong title={poll.word}>{poll.word}?</strong>
             <small>{queue.length} pend.</small>
@@ -147,9 +152,11 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
               onClick={()=>send('vote',{entry:poll.id,valid})}>{valid?'Vale':'Não vale'}</button>)}</div>
           </div>}
         </div>}
+        {!finished && warning.until>clock && <small role="alert">{warning.text}</small>}
         <div className={'letters'+(r.letter?' stream':'')}>
           {r.letter && !Object.keys(r.entries).length && <p>Quem vai mandar a primeira palavra com {r.letter}?</p>}
-          {(r.letter?Object.keys(r.entries).sort((a,b)=>r.entries[b].seq-r.entries[a].seq):letters).map(l=>{
+          {!r.letter && !visibleLetters.length && <p>Todas as letras foram preenchidas!</p>}
+          {(r.letter?Object.keys(r.entries).sort((a,b)=>r.entries[b].seq-r.entries[a].seq):visibleLetters).map(l=>{
             const e=r.entries[l]
             const player=e && r.players.find(p=>p.id===e.player)
             return <div key={l} className={'letter'+(e?' filled':'')+(finished && e && !approved(r,e)?' rejected':'')}>

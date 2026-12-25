@@ -18,8 +18,9 @@ body:has(.alphabet) { overflow:hidden }
 .asummary { font-size:14px; padding:3px 2px }
 .asummary b { font-size:13px }
 .alerts { display:grid; grid-template-columns: minmax(0,1fr) minmax(162px,1fr); gap:6px; align-items:center; min-height:58px }
-.notice { font-size:14px; line-height:1.2; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
-.notice:not(:empty) { background:#ffffff80; padding:5px 8px; border-radius:10px }
+.freeFilter { background:var(--paper); border:2px solid; padding:7px 6px; font-size:13px; border-radius:12px; box-shadow:0 2px; font-weight:800 }
+.freeFilter[aria-pressed=true] { background:var(--mint); transform:rotate(-2deg) }
+.letters>p { grid-column:1/-1; text-align:center }
 .ballot { background:var(--paper); border:2px solid; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; padding:3px 6px 5px; border-radius:12px; font-size:13px }
 .ballot strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .ballot>div,.ballot span { grid-column:1/-1; min-height:28px }

@@ -51,11 +51,13 @@ test('Alfabeto: versões, concorrência entre servidores, revisão e relógio',{
       await waitFor(()=>clients.every(s=>s.board.entries.A))
       console.log('Disputa e sincronização em três clientes (ms)',Date.now()-start)
       const entry=a.board.entries.A.id
+      const removed=a.board.entries.A.word
       assert.deepEqual(await c.sendAction('challenge',{entry}),{})
       assert.ok((await c.sendAction('vote',{entry,valid:false})).error)
       const other=responses[0].error?a:b
       assert.deepEqual(await other.sendAction('vote',{entry,valid:false}),{})
       await waitFor(()=>clients.every(s=>!s.board.entries.A))
+      assert.ok((await c.word(removed.toUpperCase().replace('Á','A'))).error)
       assert.deepEqual(await a.word('Anta'),{})
       assert.deepEqual(await a.word('Baleia'),{})
       await waitFor(()=>b.board.entries.B)

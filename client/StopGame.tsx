@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import type {Socket} from 'socket.io-client'
-import {complete,type StopAction,type StopView,type Score} from '../stop-model.js'
+import {canVote,complete,type StopAction,type StopView} from '../stop-model.js'
 import {Avatar} from './Avatar.js'
 
 type Props={r:StopView;socket:Socket;me:string;leader:boolean;busy:boolean;connected:boolean
@@ -8,28 +8,29 @@ type Props={r:StopView;socket:Socket;me:string;leader:boolean;busy:boolean;conne
 type Send=(m:Omit<StopAction,'id'>)=>void
 
 function Ballot({r,me,send,disabled}:{r:StopView;me:string;send:Send;disabled:boolean}) {
-  const [scores,setScores]=useState<Record<number,Score>>({})
+  const [votes,setVotes]=useState<Record<number,boolean>>({})
   const results=r.phase==='points'
   const groups=r.groups!
-  const eligible=(i:number)=>!!groups[i].text && !groups[i].authors.includes(me)
-  const ready=groups.every((_,i)=>!eligible(i)||scores[i]!==undefined)
+  const eligible=(i:number)=>canVote(groups[i],me)
+  const ready=groups.every((_,i)=>!eligible(i)||votes[i]!==undefined)
   return <>
     <p className="caption">{results?'Pontuação da categoria':r.confirmed+'/'+r.players.length+' já confirmaram'}</p>
     <div className="stopList" key={r.index}>
+      {!groups.length && <p>Ninguém respondeu nesta categoria.</p>}
       {groups.map((g,i)=><article className="response" key={i}>
-        <strong>{g.text||'Em branco'}</strong>
+        <strong>{g.text}</strong>
         <div className="authors">{r.players.filter(p=>g.authors.includes(p.id)).map(p=>
           <span key={p.id}><Avatar color={p.color}/>{p.name}{p.id===me?' (você)':''}</span>)}</div>
         {results?<b className={'award pts'+g.points}>{g.points} pts</b>:
-          !eligible(i)?<small>{g.text?'Sua resposta · sem voto':'Sem resposta · 0 pontos'}</small>:
-          <div className="marks" role="group" aria-label={'Pontos para '+g.text}>
-            {([0,5,10] as const).map(p=><button key={p} className={'pts'+p} aria-pressed={scores[i]===p}
-              disabled={disabled||r.voted} onClick={()=>setScores({...scores,[i]:p})}>{p}</button>)}
+          !eligible(i)?<small>Sua resposta · sem voto</small>:
+          <div className="marks" role="group" aria-label={'Avaliar '+g.text}>
+            {[true,false].map(valid=><button key={String(valid)} className={valid?'pts10':'pts0'} aria-pressed={votes[i]===valid}
+              aria-label={valid?'Vale':'Não vale'} disabled={disabled||r.voted} onClick={()=>setVotes({...votes,[i]:valid})}>{valid?'✓':'✕'}</button>)}
           </div>}
       </article>)}
     </div>
     {!results && <button className="choice mint" disabled={!ready||disabled||r.voted}
-      onClick={()=>send({action:'confirm',index:r.index,scores:groups.map((_,i)=>scores[i]??0)})}>
+      onClick={()=>send({action:'confirm',index:r.index,votes:groups.map((_,i)=>votes[i]??false)})}>
       {r.voted?'Votos confirmados ✓':'Confirmar votos'}
     </button>}
   </>
@@ -173,7 +174,7 @@ export function StopGame({r,socket,me,connected,leader,offset,busy,error,command
       <dialog ref={menu} className="scoreMenu">
         <h2>Stop · Letra {r.letter}</h2>
         <p>Após 1 minuto, complete todas as respostas para pedir Stop ou vote para encerrar. A votação precisa ser unânime. A rodada termina em 90 segundos.</p>
-        <p>Vocês têm 10 segundos por categoria. Só os votos confirmados contam.</p>
+        <p>Vocês têm 10 segundos por categoria. Só os votos confirmados contam. Respostas aprovadas valem 10 pontos se forem únicas ou 5 por pessoa se forem repetidas.</p>
         <button className="choice mint" onClick={()=>menu.current?.close()}>Fechar</button>
         <button className="back" onClick={()=>{
           if(confirm(leader?'Cancelar a partida para todos?':'Sair da sala?'))command(leader?'finish':'leave')

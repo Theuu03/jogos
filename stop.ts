@@ -2,13 +2,13 @@ import { randomInt, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import { letters, type Contestant } from './alphabet-model.js'
 import { Invalid } from './impostor.js'
-import { complete, defaults, equivalent, type Group, type Score, type StopSettings, type StopAction, type StopView } from './stop-model.js'
+import { canVote, complete, defaults, equivalent, type Group, type Score, type StopSettings, type StopAction, type StopView } from './stop-model.js'
 
 export type StopRound = {
   kind:'stop'; id:string; players:Contestant[]; categories:string[]; letter:string; starts:number
   closed?:number;reason?:string;requests:string[]; drafts:Record<string,string[]>
   voteEnds?:Record<number,number>
-  ballots:Record<number,Record<string,Score[]>>; revision:number; sealed:string[]
+  ballots:Record<number,Record<string,boolean[]>>; revision:number; sealed:string[]
 }
 export function settings(data:StopSettings):StopSettings {
   if(!data || !Array.isArray(data.categories) || !Array.isArray(data.enabled) || !Array.isArray(data.letters))
@@ -34,10 +34,9 @@ export function drawStop(roster:Contestant[],config:StopSettings,previous?:strin
     requests:[],drafts:{},ballots:{},revision:0,sealed:[]}
 }
 
-export function award(votes:Score[]):Score {
-  const valid=votes.filter(v=>v!==0)
-  if(valid.length*2<=votes.length) return 0
-  return valid.filter(v=>v===10).length*2>valid.length?10:5
+export function award(votes:boolean[],authors:number):Score {
+  if(votes.filter(Boolean).length*2<=votes.length) return 0
+  return authors>1?5:10
 }
 
 // A transição depende do relógio do servidor, inclusive após uma reconexão.
@@ -60,6 +59,7 @@ function groups(r:StopRound,index:number,scored:boolean) {
   const all=new Map<string,Group>()
   for(const p of r.players) {
     const text=(r.drafts[p.id]?.[index]??'').trim()
+    if(!text) continue
     const key=equivalent(text)
     const card=all.get(key)??{text,authors:[]}
     card.authors.push(p.id)
@@ -67,8 +67,8 @@ function groups(r:StopRound,index:number,scored:boolean) {
   }
   const cards=[...all.values()]
   if(scored) cards.forEach((card,i)=>{
-    const eligible=Object.entries(r.ballots[index]??{}).filter(([id])=>!card.authors.includes(id))
-    card.points=card.text?award(eligible.map(([,scores])=>scores[i])):0
+    const eligible=Object.entries(r.ballots[index]??{}).filter(([id])=>canVote(card,id))
+    card.points=award(eligible.map(([,votes])=>votes[i]),card.authors.length)
   })
   return cards
 }
@@ -118,13 +118,13 @@ export function stopMove(r:StopRound,id:string,m:StopAction,now:number) {
     r.drafts[id]=answers
   } else if(phase==='vote' && m.action==='confirm' && m.index===index) {
     const cards=groups(r,index,false)
-    const scores=m.scores
+    const votes=m.votes
     if(r.ballots[index]?.[id]) throw new Invalid('Votação já confirmada.')
-    if(!Array.isArray(scores)||scores.length!==cards.length) throw new Invalid('Confira seus votos.')
+    if(!Array.isArray(votes)||votes.length!==cards.length) throw new Invalid('Confira seus votos.')
     const ballot=cards.map((c,i)=>{
-      if(!c.text||c.authors.includes(id)) return 0
-      if(![0,5,10].includes(scores[i])) throw new Invalid('Avalie todas as respostas disponíveis.')
-      return scores[i]
+      if(!canVote(c,id)) return false
+      if(typeof votes[i]!=='boolean') throw new Invalid('Avalie todas as respostas disponíveis.')
+      return votes[i]
     })
     r.ballots[index]??={}
     r.ballots[index][id]=ballot

@@ -6,7 +6,7 @@ export type Alphabet = {
   kind:'alfabeto'; id:string; theme:string; letter?:string; starts:number; ends:number
   players:Contestant[]; entries:Record<string,Entry>; version:number
   reviews?:Record<string,Review>
-  notice?:{text:string;at:number}
+  banned?:string[]
   challenges?:string[]
 }
 export type AlphabetAction = { id:string; action:'word'|'challenge'|'vote'|'review'; word?:string; entry?:string; valid?:boolean }

@@ -13,10 +13,13 @@ export type StopView={
 }
 export type StopAction={
   id:string;action:'draft'|'stop'|'close'|'confirm'|'seal';answers?:string[]
-  index?:number; scores?:Score[]
+  index?:number; votes?:boolean[]
 }
 export function complete(text:string,letter:string) {
   const word=text.trim()
   return initial(word)===letter && (word.match(/\p{L}/gu)?.length??0)>1
 }
 export const equivalent=(text:string)=>normalize(text).replace(/\s+/g,' ')
+export function canVote(group:Group,id:string) {
+  return group.authors.length>1 || !group.authors.includes(id)
+}

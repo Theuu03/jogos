@@ -56,10 +56,11 @@ export function decide(r:Alphabet,player:string,input:AlphabetAction,now:number)
     r.challenges=r.challenges?.filter(k=>k!==key)
     const removed=vote.yes===0
     if(removed){
+      r.banned??=[]
+      r.banned.push(normalize(entry.word))
       delete r.entries[key]
       delete r.reviews[entry.id]
     }
-    r.notice={text:entry.word+(removed?' saiu!':' fica para a revisão.'),at:now}
   }
   r.version++
 }
@@ -82,11 +83,11 @@ export async function submit(pool:pg.Pool,code:string,token:string,input:Alphabe
     const {rows}=await pool.query(`UPDATE app_jogos.matches m SET round=m.round || jsonb_build_object(
       'version',(m.round->>'version')::int+1,
       'entries',(m.round->'entries') || jsonb_build_object(${key},jsonb_build_object(
-        'id',$5::text,'player',p.id,'word',$6::text,'seq',(m.round->>'version')::int+1)),
-      'notice',jsonb_build_object('text',p.name || ' · ' || $6::text,'at',${clock}))
+        'id',$5::text,'player',p.id,'word',$6::text,'seq',(m.round->>'version')::int+1)))
       FROM app_jogos.players p WHERE ${where}
       AND ${clock}>=(m.round->>'starts')::bigint AND ${clock}<(m.round->>'ends')::bigint
       AND (m.variant='theme' OR m.round->>'letter'=$4::text)
+      AND NOT (COALESCE(m.round->'banned','[]'::jsonb) ? $7::text)
       AND NOT ((m.round->'entries') ? ${key}) RETURNING m.round`,[...params,letter,randomUUID(),word,normalize(word)])
     if (!rows.length) throw new Invalid('Resposta repetida ou fora do tempo.')
     return rows[0].round
