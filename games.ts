@@ -1,11 +1,15 @@
 import type { StopSettings } from './stop-model.js'
+import type { DealSettings } from './ultima-model.js'
 type Variant = {id:string; name:string; description?:string}
 export type Game = { id: string; name: string; minPlayers: number; onlineOnly?:boolean; variants?:Variant[] }
-export type Match = { game: string | null; started: boolean; variant?:string; settings?:StopSettings }
+export type Match = { game: string | null; started: boolean; variant?:string; settings?:StopSettings; deal?:DealSettings }
 export type Command = 'select' | 'start' | 'finish'
 
 // Catálogo compartilhado pelo servidor e pelos dois modos de jogo.
 export const games: readonly Game[] = [
+  {id:'ultima',name:'Última!',minPlayers:2,onlineOnly:true,variants:[
+    {id:'special',name:'Especial',description:'Combine cor ou número, acumule +4 e esvazie a mão.'}
+  ]},
   {id:'impostor',name:'Impostor',minPlayers:3,variants:[{id:'default',name:'Padrão'}]},
   {id:'stop',name:'Stop',minPlayers:2,onlineOnly:true},
   {id:'alfabeto',name:'Alfabeto',minPlayers:2,onlineOnly:true,variants:[

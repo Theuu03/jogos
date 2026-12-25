@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { games, type Command, type Match } from '../games.js'
 import {StopOptions} from './StopSettings.js'
+import {defaults,maxHand,specialCount,type DealSettings} from '../ultima-model.js'
 import {defaultStop,type StopSettings} from '../stop-model.js'
 
 type Props = {
@@ -9,7 +10,7 @@ type Props = {
   leader?: string
   busy?: boolean
   local?: boolean
-  configure?:(s:StopSettings)=>void
+  configure?:(s:StopSettings|DealSettings)=>void
   send: (command: Command, id?: string,variant?:string) => void
 }
 
@@ -19,7 +20,23 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
   const current = selected?.variants?.find(v=>v.id===match.variant) ?? selected?.variants?.[0]
   const waiting = leader !== undefined
   const missing = selected ? selected.minPlayers-count : 0
-  const options=selected?.id==='stop' && <StopOptions value={match.settings??defaultStop} busy={busy} save={waiting?undefined:configure}/>
+  const deal=match.deal??defaults
+  const options=selected?.id==='ultima'?<div className="dealOptions">
+    <strong>Cartas por pessoa</strong>
+    {(['regular','special'] as const).map(key=>{
+      const min=key==='regular'?1:0
+      const max=key==='regular'?maxHand(count):Math.floor(specialCount/Math.max(count,2))
+      const label=key==='regular'?'Comuns':'Pretas +4'
+      return <div key={key}>{label}
+        {!waiting && <button aria-label={'Diminuir '+label} disabled={busy||deal[key]<=min}
+          onClick={()=>configure?.({...deal,[key]:Math.min(max,deal[key]-1)})}>−</button>}
+        <b>{deal[key]}</b>
+        {!waiting && <button aria-label={'Aumentar '+label} disabled={busy||deal[key]>=max}
+          onClick={()=>configure?.({...deal,[key]:deal[key]+1})}>+</button>}
+      </div>
+    })}
+    <small>Baralho de 80 comuns e 10 pretas</small>
+  </div>:selected?.id==='stop' && <StopOptions value={match.settings??defaultStop} busy={busy} save={waiting?undefined:configure}/>
 
   if (match.started) return <section className="picker" aria-live="polite">
     <h2>{selected?.name ?? 'Partida em andamento'}</h2>

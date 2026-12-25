@@ -44,6 +44,16 @@ Selecione Impostor com pelo menos três jogadores. Os dois modos precisam de con
 
 A reserva de cada código usa um bloqueio transacional no PostgreSQL. Para forçar uma colisão em duas instâncias, execute npm run build e defina TEST_DATABASE_URL para um banco de teste antes de rodar node --test collision.test.mjs.
 
+## Última! · Especial
+
+Disponível com um celular por pessoa. O líder escolhe quantas cartas comuns e pretas cada participante recebe. O padrão é 4 comuns e 1 preta. O servidor embaralha 80 cartas comuns (duas de cada número por cor) e 10 cartas +4. A abertura sempre usa uma carta comum. Cada celular recebe sua própria mão e a contagem das outras.
+
+O turno dura 20 segundos. Compras livres mantêm o prazo. Sem jogar, quem já comprou recebe mais uma carta e quem não comprou recebe duas. A compra forçada passa a vez e pode ser acumulada com outro +4. Se o prazo expirar, o devedor compra o total mais uma carta. O último a jogar +4 tem até 20 segundos para escolher a cor antes de um sorteio automático.
+
+Quando o monte acaba, o servidor embaralha a metade mais antiga da pilha de descarte para repor o monte. Se a pilha tiver um número ímpar de cartas, a carta extra fica na mesa. A compra continua enquanto houver cartas disponíveis, preservando sempre o topo. Quem sai da sala ou perde a sessão devolve suas cartas ao monte. Ao terminar uma mão, o líder pode encerrar ou seguir com os demais. A partida termina automaticamente quando resta uma pessoa.
+
+Use `npm run test:ultima` para validar as regras e `node --test ultima.test.mjs` com os servidores em execução para testar três clientes. O teste aceita TEST_URL e SECOND_URL.
+
 ## Alfabeto
 
 Disponível apenas com cada jogador no próprio celular. O líder escolhe entre duas versões para pelo menos dois jogadores. O Impostor continua com a versão Padrão.

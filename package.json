@@ -9,7 +9,8 @@
     "dev": "tsx watch local.ts --dev",
     "build": "tsc && vite build",
     "start": "node dist/local.js",
-    "test": "node --test --test-concurrency=1 smoke.test.mjs rooms.test.mjs impostor.test.mjs alphabet.test.mjs stop.test.mjs collision.test.mjs",
+    "test": "node --test --test-concurrency=1 smoke.test.mjs rooms.test.mjs impostor.test.mjs alphabet.test.mjs stop.test.mjs ultima.test.mjs collision.test.mjs",
+    "test:ultima": "npm run build && node --test ultima-rules.test.mjs",
     "test:stop-rules": "npm run build && node --test stop-rules.test.mjs"
   },
   "dependencies": {
