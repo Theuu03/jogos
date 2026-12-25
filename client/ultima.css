@@ -1,3 +1,19 @@
+.ultima .blackMark { display:block; width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:2.7; stroke-linecap:round; stroke-linejoin:round }
+.tile.preto strong .blackMark { font-size:1.38em }
+.tile.preto small .blackMark { font-size:.87em }
+.specialPop { display:grid; place-items:center; font-size:56px; line-height:1; background:var(--yellow); padding:9px; border:4px solid; border-radius:40% 53% 44% 46%; transform:rotate(-9deg); box-shadow:3px 5px var(--pink); margin-bottom:10px }
+.linksBar { display:flex; overflow-x:auto; gap:6px; flex:none; padding:2px 12px }
+.linksBar span { display:flex; gap:5px; white-space:nowrap; align-items:center; background:var(--yellow); border:2px solid; padding:3px 9px; font-size:13px; border-radius:20px }
+.linksBar span:first-child { margin-left:auto }
+.linksBar span:last-child { margin-right:auto }
+.pickList { display:grid; gap:10px; max-height:45dvh; overflow:auto; padding:4px 5px 10px }
+.pickList button { padding:6px 12px; text-align:left; justify-content:flex-start; overflow-wrap:anywhere }
+.pickList .avatar { width:32px; height:32px; flex:none }
+.pickList small { display:block }
+.pickList button[aria-pressed=true] { background:var(--mint) }
+.ultima:has(.utShade) .wildImpact { top:8%; scale:.68 }
+.ultima:has(.utShade) .lastFlash { align-content:end; padding-bottom:4vh }
+.ultima:has(.utShade) .lastFlash strong { font-size:32px }
 .dealOptions { display:grid; gap:10px; padding:12px; border:2px dashed; border-radius:18px }
 .dealOptions>div { display:flex; align-items:center; gap:12px }
 .dealOptions>div>:first-child { margin-left:auto }
@@ -71,10 +87,9 @@ body:has(.ultima) { overflow:hidden }
 .tile small { position:absolute; top:6%; left:9%; font-size:calc(var(--cw)*.21) }
 .tile small:last-child { top:auto; left:auto; bottom:6%; right:9%; transform:rotate(180deg) }
 .tile strong { position:relative; display:grid; place-items:center; color:var(--ink); font-weight:1000; font-size:calc(var(--cw)*.5); transform:rotate(-7deg); width:86%; aspect-ratio:1; isolation:isolate }
-.tile strong::before,.tile strong::after { content:''; position:absolute; z-index:-1; inset:0; background:var(--ink); clip-path:polygon(50% 0,63% 13%,82% 7%,85% 27%,100% 35%,91% 51%,99% 69%,81% 76%,76% 96%,56% 90%,40% 100%,29% 85%,10% 85%,11% 65%,0 52%,10% 38%,5% 20%,25% 20%,33% 3%,47% 12%) }
-.tile strong::after { inset:5%; background:var(--paper) }
+.tile .faceSeal { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
 .tile.preto strong { font-size:calc(var(--cw)*.33) }
-.tile.preto strong::after { background:linear-gradient(130deg,var(--yellow),var(--pink),#85beff,var(--mint)) }
+.tile.preto .faceSeal path { stroke:var(--paper) }
 .reverse { background:repeating-linear-gradient(130deg,#312555 0 8px,#45326b 8px 16px) }
 .reverse b { transform:rotate(-15deg); background:var(--yellow); border:2px solid; box-shadow:0 4px var(--pink); font-size:calc(var(--cw)*.208); padding:6px 3px; border-radius:10px 6px; letter-spacing:-1px }
 .utBottom { background:#ffffff44; border-top:2px solid #21193655; border-radius:25px 25px 0 0; padding:12px 0 4px }
@@ -114,10 +129,10 @@ body:has(.ultima) { overflow:hidden }
   display:grid; justify-items:center; pointer-events:none; color:var(--ink);
   animation:utBurst 1.3s both
 }
-.wildImpact b {
-  font:1000 clamp(54px,10vh,84px)/1 Arial,sans-serif; letter-spacing:-5px; color:var(--yellow);
-  -webkit-text-stroke:3px var(--ink); text-shadow:2px 5px var(--ink),5px 9px var(--pink);
-  transform:rotate(-11deg); margin-bottom:6px
+.impactMark {
+  height:clamp(66px,12vh,100px); overflow:visible;
+  filter:drop-shadow(1px 4px var(--ink)) drop-shadow(3px 4px var(--pink));
+  transform:rotate(-11deg); margin-bottom:8px
 }
 .wildImpact strong { background:var(--ink); color:white; border:2px solid var(--paper); padding:6px 14px; border-radius:12px; transform:rotate(-4deg) }
 .wildImpact>div,.wildImpact span { position:absolute; top:40%; left:50% }

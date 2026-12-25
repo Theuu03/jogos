@@ -46,9 +46,16 @@ A reserva de cada código usa um bloqueio transacional no PostgreSQL. Para forç
 
 ## Última! · Especial
 
-Disponível com um celular por pessoa. O líder escolhe quantas cartas comuns e pretas cada participante recebe. O padrão é 4 comuns e 1 preta. O servidor embaralha 80 cartas comuns (duas de cada número por cor) e 10 cartas +4. A abertura sempre usa uma carta comum. Cada celular recebe sua própria mão e a contagem das outras.
+Disponível com um celular por pessoa. O líder escolhe quantas cartas comuns e pretas cada participante recebe. O padrão é 4 comuns e 1 preta. O servidor embaralha 80 cartas comuns e 54 pretas. São 10 de cada tipo, exceto Conexão, com 4. A distribuição usa todas as pretas disponíveis antes de completar vagas de pretas com cartas comuns. A abertura sempre usa uma carta comum. Cada celular recebe sua própria mão e a contagem das outras.
 
-O turno dura 20 segundos. Compras livres mantêm o prazo. Sem jogar, quem já comprou recebe mais uma carta e quem não comprou recebe duas. A compra forçada passa a vez e pode ser acumulada com outro +4. Se o prazo expirar, o devedor compra o total mais uma carta. O último a jogar +4 tem até 20 segundos para escolher a cor antes de um sorteio automático.
+O turno dura 20 segundos. Compras livres mantêm o prazo. Sem jogar, quem já comprou recebe mais uma carta e quem não comprou recebe duas. Toda carta preta dá ao autor 20 segundos para escolher a próxima cor após resolver o efeito. Se o tempo acabar, a escolha é aleatória.
+
+- **+4** passa a vez de quem compra. Outro +4 acumula a dívida e transfere a escolha de cor para quem o jogou. Se o prazo expirar, o devedor compra o total mais uma carta.
+- **Bloqueio** pula o próximo jogador. **Inversão** muda o sentido a partir de quem jogou.
+- **+2** permite escolher outra pessoa para comprar duas cartas sem perder a vez. **Chuva de Cartas** dá uma carta a cada adversário.
+- **Conexão** une dois participantes distintos, podendo incluir o autor. O vínculo substitui os anteriores dos dois e se desfaz quando um deles compra por +2 ou +4. O parceiro recebe a mesma compra, sem multas de tempo. Chuva e compra livre não afetam a conexão.
+
+O alvo do +2 e a dupla da Conexão são sorteados se não forem escolhidos em 10 segundos.
 
 Quando o monte acaba, o servidor embaralha a metade mais antiga da pilha de descarte para repor o monte. Se a pilha tiver um número ímpar de cartas, a carta extra fica na mesa. A compra continua enquanto houver cartas disponíveis, preservando sempre o topo. Quem sai da sala ou perde a sessão devolve suas cartas ao monte. Ao terminar uma mão, o líder pode encerrar ou seguir com os demais. A partida termina automaticamente quando resta uma pessoa.
 

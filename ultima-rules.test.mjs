@@ -8,15 +8,15 @@ function fixture(hands){
   r.hands=hands
   r.turn=0
   r.pile=[{id:0,angle:0}]
-  r.stock=Array.from({length:90},(_,n)=>n).filter(i=>i!==0 && !hands.flat().includes(i))
+  r.stock=Array.from({length:134},(_,n)=>n).filter(i=>i!==0 && !hands.flat().includes(i))
   return r
 }
 function verify(r){
   const all=[...r.stock,...r.hands.flat(),...r.pile.map(c=>c.id)]
-  assert.deepEqual(all.sort((a,b)=>a-b),Array.from({length:90},(_,i)=>i))
+  assert.deepEqual(all.sort((a,b)=>a-b),Array.from({length:134},(_,i)=>i))
 }
 const move=(r,actor,action,value)=>cardMove(r,people[actor].id,actor===0,action,value,r.rev,100)
-test('90 cartas fixas, abertura comum, mãos privadas e limites de distribuição',()=>{
+test('134 cartas fixas, abertura comum, mãos privadas e limites de distribuição',()=>{
   for(let i=0;i<100;i++){
     const r=deal(people)
     verify(r)
@@ -27,14 +27,105 @@ test('90 cartas fixas, abertura comum, mãos privadas e limites de distribuiçã
     assert.ok(!JSON.stringify(v).includes('segredo'))
   }
   assert.throws(()=>deal(people,{regular:27,special:0}))
-  assert.throws(()=>deal(people,{regular:1,special:4}))
-  assert.equal(deal(people,{regular:1,special:0}).stock.length,86)
+  assert.throws(()=>deal(people,{regular:1,special:44}))
+  assert.equal(deal(people,{regular:1,special:0}).stock.length,130)
+})
+test('Pretas só são substituídas depois das 54, com distribuição equilibrada',()=>{
+  const players=[...people,{id:'Dani',name:'Dani',color:'#ffaa22'}]
+  const r=deal(players,{regular:2,special:15})
+  const hands=players.map(p=>tableView(r,p.id).hand)
+  assert.deepEqual(hands.map(h=>h.filter(c=>c.color==='preto').length).sort(),[13,13,14,14])
+  const counts={}
+  for(const c of hands.flat()) if(c.color==='preto') counts[c.value]=(counts[c.value]??0)+1
+  assert.deepEqual(counts,{'+4':10,block:10,'+2':10,rain:10,reverse:10,link:4})
+  assert.ok(hands.every(h=>h.length===17))
+  verify(r)
+})
+test('Bloqueio pula uma vez e inversão troca o sentido em torno de quem jogou',()=>{
+  const r=fixture([[90,1],[2],[120,3]])
+  move(r,0,'card',90)
+  assert.match(r.notice.text,/Bia/)
+  assert.equal(r.turn,2)
+  move(r,0,'color','verde')
+  move(r,2,'card',120)
+  assert.equal(r.direction,-1)
+  assert.equal(r.turn,1)
+  move(r,2,'color','azul')
+  move(r,1,'card',2)
+  assert.equal(r.turn,0)
+  verify(r)
+  const duel=fixture([[120,1],[2],[3]])
+  departures(duel,new Set(['Ana','Bia']),0)
+  move(duel,0,'card',120)
+  assert.equal(duel.turn,1)
+})
+test('+2 não pode mirar o autor, respeita o prazo e não muda a vez',()=>{
+  const r=fixture([[100,1],[2],[3]])
+  move(r,0,'card',100)
+  assert.equal(r.deadline,10100)
+  assert.throws(()=>move(r,0,'pick',[0]))
+  assert.throws(()=>move(r,1,'pick',[2]))
+  assert.equal(expire(r,10099),false)
+  expire(r,10100)
+  assert.equal(r.hands[0].length,1)
+  assert.equal(r.hands[1].length+r.hands[2].length,4)
+  assert.equal(r.phase,'color')
+  assert.equal(r.picker,0)
+  assert.equal(r.turn,1)
+  verify(r)
+})
+test('Conexão substitui a anterior, ignora chuva e compra livre, duplica o +2 só uma vez',()=>{
+  const r=fixture([[130,1],[110,2],[100,3]])
+  r.links=[[0,1]]
+  move(r,0,'card',130)
+  assert.throws(()=>move(r,0,'pick',[1,1]))
+  move(r,0,'pick',[0,2])
+  move(r,0,'color','verde')
+  move(r,1,'card',110)
+  assert.deepEqual(r.hands.map(h=>h.length),[2,1,3])
+  move(r,1,'color','verde')
+  move(r,2,'buy')
+  assert.deepEqual(r.links,[[0,2]])
+  move(r,2,'card',100)
+  move(r,2,'pick',[0])
+  assert.deepEqual(r.hands.map(h=>h.length),[4,1,5])
+  assert.deepEqual(r.links,[])
+  move(r,2,'color','verde')
+  assert.equal(r.turn,0)
+  verify(r)
+})
+test('Conexão automática, bloqueio de outras pretas sobre +4 e espelhamento de +8',()=>{
+  const r=fixture([[130,90,1],[80,2],[81,3]])
+  move(r,0,'card',130)
+  expire(r,r.deadline)
+  assert.equal(new Set(r.links.flat()).size,2)
+  move(r,0,'color','azul')
+  r.links=[[0,1]]
+  move(r,1,'card',80)
+  move(r,2,'card',81)
+  assert.throws(()=>move(r,0,'card',90))
+  move(r,0,'buy')
+  assert.deepEqual(r.hands.map(h=>h.length),[10,9,1])
+  assert.deepEqual(r.links,[])
+  verify(r)
+})
+test('O último +2 resolve alvo e cor antes da decisão do líder',()=>{
+  const r=fixture([[100],[2],[3]])
+  move(r,0,'card',100)
+  move(r,0,'pick',[2])
+  assert.equal(r.hands[2].length,3)
+  move(r,0,'color','verde')
+  assert.equal(r.phase,'choice')
+  move(r,0,'continue')
+  assert.equal(r.turn,1)
+  assert.equal(r.suit,'verde')
+  verify(r)
 })
 test('Saída devolve cartas ao monte, pula a vez e preserva o baralho',()=>{
   const r=fixture([[3],[4],[5]])
   departures(r,new Set(['Bia','Caio']),100)
   assert.equal(r.turn,1)
-  assert.equal(r.stock.length,87)
+  assert.equal(r.stock.length,131)
   verify(r)
   departures(r,new Set(['Caio']),200)
   assert.equal(r.phase,'final')
@@ -80,6 +171,20 @@ test('Compra forçada acumulada expira com uma multa extra e o último +4 escolh
   assert.throws(()=>move(r,0,'card',1))
   move(r,0,'card',60)
   verify(r)
+})
+test('Ao expirar a escolha, sorteia uma cor válida e libera 20 segundos para o próximo',()=>{
+  const r=fixture([[80,2],[3],[4]])
+  move(r,0,'card',80)
+  move(r,1,'buy')
+  const limit=r.deadline
+  assert.equal(r.phase,'color')
+  assert.equal(expire(r,limit-1),false)
+  assert.ok(expire(r,limit))
+  assert.ok(['azul','amarelo','vermelho','verde'].includes(r.suit))
+  assert.ok(r.notice.text.includes(r.suit))
+  assert.equal(r.phase,'turn')
+  assert.equal(r.turn,2)
+  assert.equal(r.deadline,limit+20000)
 })
 test('O vencedor ainda escolhe a cor, sai da fila e o último duelo fecha o placar',()=>{
   const r=fixture([[80],[1],[2]])

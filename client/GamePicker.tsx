@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { games, type Command, type Match } from '../games.js'
 import {StopOptions} from './StopSettings.js'
-import {defaults,maxHand,specialCount,type DealSettings} from '../ultima-model.js'
+import {defaults,maxHand,maxTotal,specialCount,type DealSettings} from '../ultima-model.js'
 import {defaultStop,type StopSettings} from '../stop-model.js'
 
 type Props = {
@@ -25,8 +25,8 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
     <strong>Cartas por pessoa</strong>
     {(['regular','special'] as const).map(key=>{
       const min=key==='regular'?1:0
-      const max=key==='regular'?maxHand(count):Math.floor(specialCount/Math.max(count,2))
-      const label=key==='regular'?'Comuns':'Pretas +4'
+      const max=key==='regular'?Math.min(maxHand(count),maxTotal(count)-deal.special):maxTotal(count)-deal.regular
+      const label=key==='regular'?'Comuns':'Cartas pretas'
       return <div key={key}>{label}
         {!waiting && <button aria-label={'Diminuir '+label} disabled={busy||deal[key]<=min}
           onClick={()=>configure?.({...deal,[key]:Math.min(max,deal[key]-1)})}>−</button>}
@@ -35,7 +35,8 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
           onClick={()=>configure?.({...deal,[key]:deal[key]+1})}>+</button>}
       </div>
     })}
-    <small>Baralho de 80 comuns e 10 pretas</small>
+    <small>80 comuns e {specialCount} pretas aleatórias</small>
+    {deal.special*count>specialCount && <small>Depois de distribuir todas as pretas, as vagas restantes recebem comuns.</small>}
   </div>:selected?.id==='stop' && <StopOptions value={match.settings??defaultStop} busy={busy} save={waiting?undefined:configure}/>
 
   if (match.started) return <section className="picker" aria-live="polite">
