@@ -1,11 +1,13 @@
+import type { StopSettings } from './stop-model.js'
 type Variant = {id:string; name:string; description?:string}
 export type Game = { id: string; name: string; minPlayers: number; onlineOnly?:boolean; variants?:Variant[] }
-export type Match = { game: string | null; started: boolean; variant?:string }
+export type Match = { game: string | null; started: boolean; variant?:string; settings?:StopSettings }
 export type Command = 'select' | 'start' | 'finish'
 
 // Catálogo compartilhado pelo servidor e pelos dois modos de jogo.
 export const games: readonly Game[] = [
   {id:'impostor',name:'Impostor',minPlayers:3,variants:[{id:'default',name:'Padrão'}]},
+  {id:'stop',name:'Stop',minPlayers:2,onlineOnly:true},
   {id:'alfabeto',name:'Alfabeto',minPlayers:2,onlineOnly:true,variants:[
     {id:'theme',name:'Só tema',description:'Uma palavra do tema para cada letra de A a Z.'},
     {id:'theme-letter',name:'Tema e letra',description:'Quantas palavras do tema vocês conseguem com a mesma inicial?'}

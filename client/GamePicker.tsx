@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { games, type Command, type Match } from '../games.js'
+import {StopOptions} from './StopSettings.js'
+import {defaultStop,type StopSettings} from '../stop-model.js'
 
 type Props = {
   match: Match
@@ -7,15 +9,17 @@ type Props = {
   leader?: string
   busy?: boolean
   local?: boolean
+  configure?:(s:StopSettings)=>void
   send: (command: Command, id?: string,variant?:string) => void
 }
 
-export function GamePicker({match,count,leader,busy,send,local}:Props) {
+export function GamePicker({match,count,leader,busy,send,local,configure}:Props) {
   const [open,setOpen] = useState(false)
   const selected = games.find(g=>g.id===match.game)
   const current = selected?.variants?.find(v=>v.id===match.variant) ?? selected?.variants?.[0]
   const waiting = leader !== undefined
   const missing = selected ? selected.minPlayers-count : 0
+  const options=selected?.id==='stop' && <StopOptions value={match.settings??defaultStop} busy={busy} save={waiting?undefined:configure}/>
 
   if (match.started) return <section className="picker" aria-live="polite">
     <h2>{selected?.name ?? 'Partida em andamento'}</h2>
@@ -26,6 +30,7 @@ export function GamePicker({match,count,leader,busy,send,local}:Props) {
   if (waiting) return <section className="picker waiting" aria-live="polite">
     <strong>{selected?.name ?? 'Aguardando escolha do jogo'}{current && ' · '+current.name}</strong>
     {current?.description && <p>{current.description}</p>}
+    {options}
     <p>{leader} vai {selected?'iniciar a partida':'escolher o jogo'}.</p>
   </section>
 
@@ -51,6 +56,7 @@ export function GamePicker({match,count,leader,busy,send,local}:Props) {
         aria-pressed={current===v} onClick={()=>send('select',selected.id,v.id)}>{v.name}</button>)}</div>
       {current.description && <p>{current.description}</p>}
     </div>}
+    {!open && options}
     {missing>0 && <p>{missing===1?'Falta 1 jogador':'Faltam '+missing+' jogadores'}.</p>}
     <button className="choice mint" disabled={!selected || missing>0 || busy}
       onClick={()=>send('start',selected?.id)}>Iniciar partida ▶</button>

@@ -1,0 +1,59 @@
+.options { background:#efe9ff; border:2px solid var(--ink); padding:12px; border-radius:16px; text-align:left; min-width:0 }
+.options summary,.detailsScore summary { cursor:pointer; font-size:15px }
+.options h3 { font-size:16px; margin:16px 0 8px }
+.options .tags { display:flex; flex-wrap:wrap; gap:7px }
+.options .tags button { font-size:14px; padding:7px 10px; box-shadow:none; border-width:2px; opacity:1; overflow-wrap:anywhere; max-width:100% }
+.options [aria-pressed=true] { background:var(--mint) }
+.options [aria-pressed=false] { text-decoration:line-through; color:#655e74 }
+.options .initials { display:grid; grid-template-columns:repeat(auto-fit,minmax(34px,1fr)) }
+.options .initials button { padding:8px 0; border-radius:10px }
+.options form { grid-template-columns:1fr 44px; gap:7px; margin-top:12px }
+.options form button { font-size:24px; background:var(--yellow) }
+.options p,.waiting .options p { font-size:13px; margin:10px 0 0; padding:0 }
+.options button:disabled { cursor:default; transform:none }
+body:has(.stopGame) { overflow:hidden }
+#root:has(.stopGame) header,#root:has(.stopGame) h1,#root:has(.stopGame)::after { display:none }
+.stopGame { position:fixed; inset:0; display:grid; justify-items:center; align-items:center; padding:12px 12px max(15px,env(safe-area-inset-bottom)); height:100dvh }
+.stopSheet { display:flex; flex-direction:column; width:min(100%,550px); min-width:0; max-height:100%; min-height:0; text-align:center; gap:12px; border:3px solid; padding:17px; border-radius:26px 23px 29px 21px; background:var(--paper); box-shadow:4px 6px; overflow-wrap:anywhere }
+.stopHead,.prompt,.stopActions,.marks,.authors,.authors span { display:flex; align-items:center; gap:9px }
+.stopHead { justify-content:space-between; padding-bottom:6px }
+.stopHead button,.stopHead strong { border:2px solid; box-shadow:0 3px; padding:6px 10px; border-radius:14px; font-size:18px }
+.stopHead button { background:var(--lilac) }
+.stopHead strong { background:var(--yellow); font:bold 19px monospace; transform:rotate(3deg) }
+.stopHead>b { font:1000 30px/1 "Arial Black",Arial,sans-serif; letter-spacing:-1px; transform:rotate(-5deg); color:var(--pink); -webkit-text-stroke:1.5px var(--ink); text-shadow:1px 3px var(--ink) }
+.prompt { background:var(--mint); border:2px solid; border-radius:14px; padding:9px 12px; text-align:left; gap:14px; font-size:19px }
+.prompt b { font-size:30px; background:var(--paper); border:2px solid; border-radius:12px; transform:rotate(-6deg); width:46px; text-align:center }
+.prompt small { display:block; font-size:13px }
+.stopList { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:3px 4px 7px; text-align:left }
+.stopList h2 { text-align:center; margin:10px auto }
+.answer { display:block; font-size:15px; margin-bottom:13px }
+.answer:last-child { margin-bottom:0 }
+.answer input { display:block; margin:4px 0 0; width:100%; padding:10px 12px; background:white; border:2px solid; border-radius:12px; box-shadow:0 2px; font-size:17px; scroll-margin:25px }
+.answer input.good { background:#d3ffed }
+.answer input.incomplete { background:#ffdee8 }
+.answer input:focus-visible { outline:3px solid var(--lilac); outline-offset:1px }
+.stopActions { display:grid; grid-template-columns:1.25fr 1fr; padding-bottom:4px }
+.stopActions .choice { font-size:16px; line-height:1; padding:8px; min-height:54px }
+.stopActions .stopCall { font-size:24px; background:var(--pink); transform:rotate(2deg); font-weight:1000 }
+.stopSheet p { margin:0 }
+.stopSheet .caption { font-size:14px; font-weight:800; background:#e7dcff; padding:5px 10px; border-radius:15px; align-self:center }
+.response { background:#fff; border:2px solid; border-radius:14px; padding:11px; box-shadow:2px 3px; margin-bottom:12px }
+.response>strong { font-size:20px }
+.authors { flex-wrap:wrap; gap:5px 12px; margin:6px 0 10px }
+.authors span { font-size:14px; gap:5px; min-width:0 }
+.authors .avatar { width:25px; border-width:1px; box-shadow:none }
+.marks button,.award { flex:1; padding:8px; border:2px solid; border-radius:12px; box-shadow:0 2px; font-size:17px; opacity:1 }
+.pts0 { --points:var(--pink) }
+.pts5 { --points:var(--yellow) }
+.pts10 { --points:var(--mint) }
+.award,.marks button[aria-pressed=true] { background:var(--points); font-weight:1000; transform:rotate(-2deg); box-shadow:0 3px }
+.award { display:inline-block; padding:4px 14px }
+.detailsScore { margin-top:12px; border-top:2px dashed #21193640; padding-top:10px }
+.closeSplash { padding:55px 5px; display:grid; gap:20px }
+.stopSheet .back { align-self:center }
+.stopGame.compact { padding:4px 10px 10px }
+.compact .stopSheet { gap:6px; padding:10px }
+.compact .stopHead>b { font-size:23px }
+.compact .prompt { padding:4px 10px }
+.compact .prompt b { font-size:24px }
+.compact .stopActions .choice { min-height:38px; font-size:14px }

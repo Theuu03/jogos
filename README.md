@@ -54,3 +54,13 @@ Disponível apenas com cada jogador no próprio celular. O líder escolhe entre 
 A rodada começa após três segundos e dura um minuto. Cada resposta vale um ponto. Acentos e maiúsculas não diferenciam respostas. A validação do tema cabe ao grupo. O botão “Vale?” abre uma votação por até dez segundos, sem pausar a rodada, e registra o primeiro voto contrário. Se mais da metade dos participantes rejeitar a resposta antes do fim do tempo, a palavra sai e a pontuação é recalculada. Só há uma votação por vez e uma revisão por resposta. Empates mantêm a palavra.
 
 O servidor reserva a resposta com uma operação condicional no PostgreSQL. Os clientes da mesma instância recebem o quadro por Socket.IO após a gravação. As demais instâncias consultam as salas ativas a cada 180 ms durante a rodada. O teste alphabet.test.mjs inclui uma rodada completa de 60 segundos.
+
+## Stop
+
+Cada pessoa usa o próprio celular. Com pelo menos duas pessoas, o líder configura as categorias e letras no lobby. As opções ficam salvas na sala para as próximas partidas. O servidor sorteia uma letra ativa e evita repetir a anterior quando há outra opção.
+
+Durante 90 segundos, cada jogador preenche sua ficha. O servidor guarda os rascunhos separadamente e não envia respostas de outras pessoas durante essa etapa. A partir de 60 segundos, é possível pedir Stop com todos os campos preenchidos com a inicial sorteada e pelo menos duas letras em cada campo. Também é possível votar para encerrar sem preencher tudo. A rodada termina com Stop, unanimidade ou tempo esgotado.
+
+Cada categoria tem dez segundos de avaliação e quatro segundos de exibição dos pontos. Espaços repetidos, acentos e caixa não diferenciam respostas. Cada jogador confirma seus votos em conjunto. Quem escreveu uma resposta não pode votar nela. Respostas em branco não pontuam. Entre votos confirmados, é preciso maioria estrita de 5 e 10 somados para obter pontos, e maioria estrita de 10 entre os votos positivos para receber 10. Sem votos, a resposta recebe 0.
+
+Use npm run test:stop-rules para simular os prazos e verificar o cálculo de pontos. O teste stop.test.mjs usa o servidor em execução e aguarda os tempos reais de uma partida com uma categoria.

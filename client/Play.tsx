@@ -3,6 +3,8 @@ import type {Socket} from 'socket.io-client'
 import { GamePicker } from './GamePicker.js'
 import { changeMatch, emptyMatch } from '../games.js'
 import { AlphabetGame } from './Alphabet.js'
+import {StopGame} from './StopGame.js'
+import type {StopView} from '../stop-model.js'
 import type { Alphabet } from '../alphabet-model.js'
 import { Avatar, contrast } from './Avatar.js'
 import { Impostor } from './Impostor.js'
@@ -100,6 +102,7 @@ export function Play({socket}:{socket:Socket}) {
   const [phone,setPhone] = useState<string|null>(()=>read('phone',null))
   const [page,setPage] = useState<Page>(room?'room':phone?'local':'home')
   const [board,setBoard]=useState<Alphabet|null>(null)
+  const [stop,setStop]=useState<StopView|null>(null)
   const [offset,setOffset]=useState(0)
   const [round,setRound] = useState<RoundView|null>(null)
   const [code,setCode] = useState('')
@@ -120,6 +123,7 @@ export function Play({socket}:{socket:Socket}) {
     setRoom(null)
     setPlayers([])
     setBoard(null)
+    setStop(null)
     setMatch(emptyMatch)
     setRound(null)
     setCode('')
@@ -139,14 +143,15 @@ export function Play({socket}:{socket:Socket}) {
     report('')
     try {
       const data = action==='resume' ? room : action==='phone' || action==='play'
-        ? {action:move,value,key:phone,id:board?.id ?? round?.id,turn:round?.turn,poll:round?.poll,
+        ? {action:move,value,key:phone,id:stop?.id ?? board?.id ?? round?.id,turn:round?.turn,poll:round?.poll,
            people:action==='phone' && move==='start'?[me,...local]:undefined}
-        : action==='kick'||action==='transfer' ? {target:value} : {name:me.name,color:me.color,code,game,variant:move}
+        : action==='configure'?{settings:value}:action==='kick'||action==='transfer' ? {target:value} : {name:me.name,color:me.color,code,game,variant:move}
       const result = await socket.timeout(10000).emitWithAck('room',action,data)
       if (result.error) {
         if (result.expired) reset()
         report(result.error)
-      } else if (action==='phone') {
+      } else if(action==='configure') setMatch(prev=>({...prev,settings:result.settings}))
+      else if (action==='phone') {
         if (move==='finish') closePhone()
         else {
           save('phone',result.key)
@@ -171,6 +176,8 @@ export function Play({socket}:{socket:Socket}) {
       else report('')
     }
     function updateBoard(data:Alphabet|null,time:number){setBoard(data);setOffset(time-Date.now())}
+    function updateStop(data:StopView|null,time:number){setStop(data);if(data)setOffset(time-Date.now())}
+    socket.on('stop:view',updateStop)
     socket.on('alphabet:board',updateBoard)
     function offline() { setConnected(false) }
     function expired(reason:string) {
@@ -178,7 +185,7 @@ export function Play({socket}:{socket:Socket}) {
       report(reason==='removed'?'O líder removeu você da sala.':'Sua sessão expirou. Entre novamente.')
     }
     socket.on('connect',online).on('disconnect',offline).on('room:players',setPlayers).on('room:expired',expired).on('room:match',setMatch).on('room:round',setRound)
-    return ()=>{socket.off('alphabet:board',updateBoard).off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',setRound)}
+    return ()=>{socket.off('stop:view',updateStop).off('alphabet:board',updateBoard).off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',setRound)}
   },[room,phone])
   useEffect(()=>{save('local',local)},[local])
   function choose(mode:Page) {
@@ -187,6 +194,9 @@ export function Play({socket}:{socket:Socket}) {
     go(mode)
   }
   const back = <button className="back" disabled={busy} onClick={()=>go(page==='join'?'online':'home')}>← Voltar</button>
+  if(page==='room' && stop && leader) return <StopGame key={stop.id} r={stop} socket={socket}
+    me={players.find(p=>p.me)?.id??''} leader={!!leader.me} busy={busy} connected={connected} offset={offset} error={error}
+    command={action=>action==='again'?request('play',undefined,'again'):request(action)}/>
   if(page==='room' && board && leader) return <AlphabetGame key={board.id} board={board} socket={socket}
     me={players.find(p=>p.me)?.id??''} leader={!!leader.me} busy={busy} connected={connected} offset={offset} error={error}
     command={action=>action==='again'?request('play',undefined,'again'):request(action)}/>
@@ -260,7 +270,8 @@ export function Play({socket}:{socket:Socket}) {
         <Players players={players} busy={busy} manage={leader?.me && !match.started ?
           (action,id)=>request(action,undefined,undefined,id) : undefined}/>}
       {connected && leader && <GamePicker key={leader.me?'host':'guest'} match={match} count={players.length}
-        leader={leader.me?undefined:leader.name} busy={busy} send={request}/>}
+        leader={leader.me?undefined:leader.name} busy={busy} send={request}
+        configure={value=>request('configure',undefined,undefined,value)}/>}
       {error && connected && !players.length && <button className="choice" disabled={busy} onClick={()=>request('resume')}>Reconectar</button>}
       <button className="back" disabled={busy} onClick={()=>connected?request('leave'):reset()}>Sair da sala</button>
     </>}

@@ -1,0 +1,184 @@
+import React,{useEffect,useRef,useState} from 'react'
+import type {Socket} from 'socket.io-client'
+import {complete,type StopAction,type StopView,type Score} from '../stop-model.js'
+import {Avatar} from './Avatar.js'
+
+type Props={r:StopView;socket:Socket;me:string;leader:boolean;busy:boolean;connected:boolean
+  offset:number;error:string;command:(action:'again'|'finish'|'leave')=>void}
+type Send=(m:Omit<StopAction,'id'>)=>void
+
+function Ballot({r,me,send,disabled}:{r:StopView;me:string;send:Send;disabled:boolean}) {
+  const [scores,setScores]=useState<Record<number,Score>>({})
+  const results=r.phase==='points'
+  const groups=r.groups!
+  const eligible=(i:number)=>!!groups[i].text && !groups[i].authors.includes(me)
+  const ready=groups.every((_,i)=>!eligible(i)||scores[i]!==undefined)
+  return <>
+    <p className="caption">{results?'Pontuação da categoria':r.confirmed+'/'+r.players.length+' já confirmaram'}</p>
+    <div className="stopList" key={r.index}>
+      {groups.map((g,i)=><article className="response" key={i}>
+        <strong>{g.text||'Em branco'}</strong>
+        <div className="authors">{r.players.filter(p=>g.authors.includes(p.id)).map(p=>
+          <span key={p.id}><Avatar color={p.color}/>{p.name}{p.id===me?' (você)':''}</span>)}</div>
+        {results?<b className={'award pts'+g.points}>{g.points} pts</b>:
+          !eligible(i)?<small>{g.text?'Sua resposta · sem voto':'Sem resposta · 0 pontos'}</small>:
+          <div className="marks" role="group" aria-label={'Pontos para '+g.text}>
+            {([0,5,10] as const).map(p=><button key={p} className={'pts'+p} aria-pressed={scores[i]===p}
+              disabled={disabled||r.voted} onClick={()=>setScores({...scores,[i]:p})}>{p}</button>)}
+          </div>}
+      </article>)}
+    </div>
+    {!results && <button className="choice mint" disabled={!ready||disabled||r.voted}
+      onClick={()=>send({action:'confirm',index:r.index,scores:groups.map((_,i)=>scores[i]??0)})}>
+      {r.voted?'Votos confirmados ✓':'Confirmar votos'}
+    </button>}
+  </>
+}
+
+function Ranking({r}: {r:StopView}) {
+  const ranking=r.players.map((p,i)=>({...p,points:r.totals!.reduce((n,row)=>n+row[i],0)}))
+    .sort((a,b)=>b.points-a.points)
+  return <div className="stopList">
+    <h2>{ranking[0].points===ranking[1].points?'Empate!':ranking[0].name+' venceu!'}</h2>
+    {ranking.map(p=><div key={p.id} className="person">
+      <Avatar color={p.color}/><strong>{p.name}</strong><small>{p.points} pts</small>
+    </div>)}
+    {r.categories.map((name,i)=><details key={name} className="detailsScore"><summary>{name}</summary>
+      {r.players.map((p,j)=><div className="row" key={p.id}>{p.name}<b>{r.totals![i][j]} pts</b></div>)}
+    </details>)}
+  </div>
+}
+
+export function StopGame({r,socket,me,connected,leader,offset,busy,error,command}:Props){
+  const [values,setValues]=useState(()=>r.own??r.categories.map(()=>''))
+  const latest=useRef(values)
+  const [delta,setDelta]=useState(offset)
+  const [time,tick]=useState(Date.now)
+  const [message,report]=useState('')
+  const [sending,setSending]=useState(false)
+  const menu=useRef<HTMLDialogElement>(null)
+  const shell=useRef<HTMLDivElement>(null)
+  const pending=useRef<Promise<unknown>>(Promise.resolve())
+  const touched=useRef(false)
+  const now=time+delta
+  const seconds=Math.max(0,Math.ceil((r.deadline-now)/1000))
+  const unlocked=now>=r.starts+60000
+  const disabled=busy || sending || !connected || !seconds
+  const all=values.every(v=>complete(v,r.letter))
+  const vote=r.phase==='vote'||r.phase==='points'
+  const final=r.phase==='final'
+  useEffect(()=>{
+    const id=setInterval(()=>tick(Date.now()),100)
+    const viewport=window.visualViewport
+    function resize(){
+      if(!viewport || !shell.current)return
+      shell.current.style.height=viewport.height+'px'
+      shell.current.style.top=viewport.offsetTop+'px'
+      shell.current.classList.toggle('compact',viewport.height<550)
+      if(document.activeElement instanceof HTMLInputElement)
+        document.activeElement.scrollIntoView({block:'nearest'})
+    }
+    resize()
+    viewport?.addEventListener('resize',resize)
+    viewport?.addEventListener('scroll',resize)
+    return ()=>{
+      clearInterval(id)
+      viewport?.removeEventListener('resize',resize)
+      viewport?.removeEventListener('scroll',resize)
+    }
+  },[])
+  useEffect(()=>{
+    if(!connected)return
+    const before=Date.now()
+    socket.timeout(4000).emitWithAck('alphabet:time').then(server=>setDelta(server-(Date.now()+before)/2)).catch(()=>{})
+  },[connected,socket])
+
+  // Envia em ordem. Durante uma digitação rápida, conserva só o rascunho mais recente.
+  const send:Send=(m)=>{
+    if (m.action!=='draft' && m.action!=='seal') setSending(true)
+    pending.current=pending.current.then(async()=>{
+      if(m.action==='draft' && latest.current!==m.answers)return
+      try {
+        if(!socket.connected) throw Error()
+        const ack=await socket.timeout(4500).emitWithAck('stop:move',{...m,id:r.id})
+        if(m.action!=='seal') report(ack.error??'')
+      } catch { report('Não foi possível enviar. Confira a conexão.') }
+      finally { if(m.action!=='draft' && m.action!=='seal')setSending(false) }
+    })
+  }
+  useEffect(()=>{
+    report('')
+    if(!connected||!touched.current)return
+    if(r.phase==='closed')send({action:'seal',answers:latest.current})
+    if(r.phase==='write')send({action:'draft',answers:latest.current})
+  },[r.phase,r.index,connected])
+
+  return <div className="stopGame" ref={shell}>
+    <section className="stopSheet">
+      <div className="stopHead">
+        <button aria-label="Opções da partida" onClick={()=>menu.current?.showModal()}>☰</button>
+        <b>STOP!</b>
+        <strong>{final?'Fim':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')}</strong>
+      </div>
+      {!connected && <p>Reconectando…</p>}
+      {(error||message) && <p role="alert">{error||message}</p>}
+      {r.phase==='write' && <>
+        <div className="prompt"><b>{r.letter}</b><div>Comece com {r.letter}<small>
+          {unlocked?'Complete tudo para pedir Stop!':'Stop e votação em '+Math.ceil((r.starts+60000-now)/1000)+'s'}
+        </small></div></div>
+        <div className="stopList">
+          {r.categories.map((name,i)=><label className="answer" key={name}>{name}
+            <input value={values[i]} type="text" maxLength={60} autoComplete="off" autoCorrect="off"
+              readOnly={!seconds} spellCheck={false} placeholder={r.letter+'…'}
+              className={!values[i]?'':complete(values[i],r.letter)?'good':'incomplete'}
+              enterKeyHint={i===values.length-1?'done':'next'}
+              onKeyDown={e=>{
+                if(e.key==='Enter' && !e.nativeEvent.isComposing){
+                  e.preventDefault()
+                  const fields=e.currentTarget.closest('.stopList')!.querySelectorAll('input')
+                  if(fields[i+1])fields[i+1].focus()
+                  else e.currentTarget.blur()
+                }
+              }}
+              onChange={e=>{
+                const next=values.slice()
+                next[i]=e.target.value
+                touched.current=true
+                latest.current=next
+                setValues(next)
+                send({action:'draft',answers:next})
+              }}/>
+          </label>)}
+        </div>
+        {r.closeVotes>0 && <p className="caption" aria-live="polite">{r.closeVotes}/{r.players.length} votos para encerrar</p>}
+        <div className="stopActions">
+          <button className="choice" disabled={!unlocked||disabled||r.requested}
+            onClick={()=>send({action:'close',answers:values})}>{r.requested?'Voto registrado ✓':'Votar para encerrar'}</button>
+          <button className="choice stopCall" disabled={!unlocked||disabled||!all}
+            onClick={()=>send({action:'stop',answers:values})}>STOP!</button>
+        </div>
+      </>}
+      {r.phase==='closed' && <div className="closeSplash"><h2>{r.reason}</h2><p>Vamos conferir as respostas!</p></div>}
+      {vote && <>
+        <h2>{r.categories[r.index]}</h2>
+        <small>Categoria {r.index+1} de {r.categories.length} · Letra {r.letter}</small>
+        <Ballot key={r.index} r={r} me={me} send={send} disabled={disabled}/>
+      </>}
+      {final && <>
+        <Ranking r={r}/>
+        {leader?<><button disabled={busy||!connected} className="choice mint" onClick={()=>command('again')}>Jogar de novo</button>
+          <button className="back" disabled={busy||!connected} onClick={()=>command('finish')}>Voltar ao lobby</button></>:
+          <p>Aguardando o líder da sala.</p>}
+      </>}
+      <dialog ref={menu} className="scoreMenu">
+        <h2>Stop · Letra {r.letter}</h2>
+        <p>Após 1 minuto, complete todas as respostas para pedir Stop ou vote para encerrar. A votação precisa ser unânime. A rodada termina em 90 segundos.</p>
+        <p>Vocês têm 10 segundos por categoria. Só os votos confirmados contam.</p>
+        <button className="choice mint" onClick={()=>menu.current?.close()}>Fechar</button>
+        <button className="back" onClick={()=>{
+          if(confirm(leader?'Cancelar a partida para todos?':'Sair da sala?'))command(leader?'finish':'leave')
+        }}>{leader?'Cancelar partida':'Sair da sala'}</button>
+      </dialog>
+    </section>
+  </div>
+}
