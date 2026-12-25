@@ -43,6 +43,9 @@ body:has(.alphabet) { overflow:hidden }
 .ready p { max-width:320px }
 .finalBoard { padding:12px 8px 18px }
 .finalBoard .panel { width:min(88vw,430px); overflow-wrap:anywhere }
+.wordVote .person { justify-content:center }
+.wordVote h2 { font-size:clamp(1.7rem,7vw,2.6rem); margin:12px 0 }
+.letter.filled.rejected { background:#ffb5c6 }
 .rank { overflow:auto; max-height:40dvh }
 .rank .person small { white-space:nowrap }
 .scoreMenu button { width:100%; height:auto; font:inherit }

@@ -7,6 +7,7 @@ import { complete, defaults, equivalent, type Group, type Score, type StopSettin
 export type StopRound = {
   kind:'stop'; id:string; players:Contestant[]; categories:string[]; letter:string; starts:number
   closed?:number;reason?:string;requests:string[]; drafts:Record<string,string[]>
+  voteEnds?:Record<number,number>
   ballots:Record<number,Record<string,Score[]>>; revision:number; sealed:string[]
 }
 export function settings(data:StopSettings):StopSettings {
@@ -45,10 +46,14 @@ export function phaseAt(r:StopRound,now:number):Pick<StopView,'phase'|'deadline'
   if(now<closed) return {phase:'write',deadline:closed,index:-1}
   const first=closed+2500
   if(now<first) return {phase:'closed',deadline:first,index:-1}
-  const index=Math.floor((now-first)/14000)
-  if(index>=r.categories.length) return {phase:'final',deadline:0,index}
-  const end=first+14000*index+10000
-  return now<end?{phase:'vote',deadline:end,index}:{phase:'points',deadline:end+4000,index}
+  let start=first
+  for(let index=0;index<r.categories.length;index++){
+    const end=r.voteEnds?.[index]??start+10000
+    if(now<end) return {phase:'vote',deadline:end,index}
+    start=end+4000
+    if(now<start) return {phase:'points',deadline:start,index}
+  }
+  return {phase:'final',deadline:0,index:r.categories.length}
 }
 
 function groups(r:StopRound,index:number,scored:boolean) {
@@ -123,6 +128,10 @@ export function stopMove(r:StopRound,id:string,m:StopAction,now:number) {
     })
     r.ballots[index]??={}
     r.ballots[index][id]=ballot
+    if(Object.keys(r.ballots[index]).length===r.players.length){
+      r.voteEnds??={}
+      r.voteEnds[index]=now
+    }
   } else throw new Invalid('Essa etapa já terminou.')
   r.revision++
 }

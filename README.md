@@ -51,7 +51,9 @@ Disponível apenas com cada jogador no próprio celular. O líder escolhe entre 
 - **Só tema** usa um quadro de A a Z. A primeira resposta registrada em cada inicial ganha o espaço.
 - **Tema e letra** aceita palavras distintas com a inicial sorteada. O sorteio usa A, B, C, F, M, P, R, S e T para favorecer várias respostas por tema.
 
-A rodada começa após três segundos e dura um minuto. Cada resposta vale um ponto. Acentos e maiúsculas não diferenciam respostas. A validação do tema cabe ao grupo. O botão “Vale?” abre uma votação por até dez segundos, sem pausar a rodada, e registra o primeiro voto contrário. Se mais da metade dos participantes rejeitar a resposta antes do fim do tempo, a palavra sai e a pontuação é recalculada. Só há uma votação por vez e uma revisão por resposta. Empates mantêm a palavra.
+A rodada começa após três segundos e dura um minuto. Acentos e maiúsculas não diferenciam respostas. “Vale?” registra o primeiro voto contrário. Cada jogador vê sua fila de contestações. Quem escreveu não vota. Durante a rodada, a palavra sai se todos os demais votarem contra.
+
+Na revisão final, cada palavra aparece com o autor. Os votos anteriores contam. Os demais têm até dez segundos para votar, seguidos de dois segundos de resultado. A maioria contra tira o ponto. Empate ou ausência de votos mantém o ponto.
 
 O servidor reserva a resposta com uma operação condicional no PostgreSQL. Os clientes da mesma instância recebem o quadro por Socket.IO após a gravação. As demais instâncias consultam as salas ativas a cada 180 ms durante a rodada. O teste alphabet.test.mjs inclui uma rodada completa de 60 segundos.
 
@@ -61,6 +63,6 @@ Cada pessoa usa o próprio celular. Com pelo menos duas pessoas, o líder config
 
 Durante 90 segundos, cada jogador preenche sua ficha. O servidor guarda os rascunhos separadamente e não envia respostas de outras pessoas durante essa etapa. A partir de 60 segundos, é possível pedir Stop com todos os campos preenchidos com a inicial sorteada e pelo menos duas letras em cada campo. Também é possível votar para encerrar sem preencher tudo. A rodada termina com Stop, unanimidade ou tempo esgotado.
 
-Cada categoria tem dez segundos de avaliação e quatro segundos de exibição dos pontos. Espaços repetidos, acentos e caixa não diferenciam respostas. Cada jogador confirma seus votos em conjunto. Quem escreveu uma resposta não pode votar nela. Respostas em branco não pontuam. Entre votos confirmados, é preciso maioria estrita de 5 e 10 somados para obter pontos, e maioria estrita de 10 entre os votos positivos para receber 10. Sem votos, a resposta recebe 0.
+Cada categoria tem até dez segundos de avaliação. Assim que todos confirmam ou o prazo acaba, os pontos aparecem por quatro segundos. Espaços repetidos, acentos e caixa não diferenciam respostas. Cada jogador confirma seus votos em conjunto. Quem escreveu uma resposta não pode votar nela. Respostas em branco não pontuam. Entre votos confirmados, é preciso maioria estrita de 5 e 10 somados para obter pontos, e maioria estrita de 10 entre os votos positivos para receber 10. Sem votos, a resposta recebe 0.
 
 Use npm run test:stop-rules para simular os prazos e verificar o cálculo de pontos. O teste stop.test.mjs usa o servidor em execução e aguarda os tempos reais de uma partida com uma categoria.

@@ -6,7 +6,7 @@ import { draw, interrupted, Invalid, move, view, type Move, type Round } from '.
 import { sharedPhone } from './shared-phone.js'
 import { words } from './words.js'
 import { drawAlphabet, submit } from './alphabet.js'
-import type { Alphabet, AlphabetAction } from './alphabet-model.js'
+import { reviewAt, type Alphabet, type AlphabetAction } from './alphabet-model.js'
 import { defaultStop, type StopAction, type StopSettings } from './stop-model.js'
 import { drawStop, phaseAt, settings, stopView, updateStop, type StopRound } from './stop.js'
 
@@ -146,7 +146,8 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
             throw new Invalid('Aguarde o placar final.')
           round=drawStop(rows,state.settings??defaultStop,round.letter)
         } else if (isAlphabet(round)) {
-          if (!leader || input.action!=='again' || Date.now()<round.ends) throw new Invalid('Aguarde o fim da rodada.')
+          const now=Date.now()
+          if (!leader || input.action!=='again' || now<round.ends || reviewAt(round,now)) throw new Invalid('Aguarde o fim da rodada.')
           round=drawAlphabet(rows,state.variant,round)
         } else {
           const actor = round.people.findIndex(p=>p.token===token)
@@ -180,7 +181,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
     if (socket.data.board===r.id && socket.data.version>=r.version) return
     socket.data.board=r.id
     socket.data.version=r.version
-    socket.data.until=r.ends+2000
+    socket.data.until=r.ends+2000+Object.keys(r.entries).length*12000
     socket.emit('alphabet:board',r,Date.now())
   }
 

@@ -1,7 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto'
 import type pg from 'pg'
 import { Invalid } from './impostor.js'
-import {initial,normalize,letters,type Alphabet,type AlphabetAction,type Contestant} from './alphabet-model.js'
+import {initial,normalize,letters,reviewAt,type Alphabet,type AlphabetAction,type Contestant} from './alphabet-model.js'
 
 const themes = [
   'Animais','Comidas e bebidas','Cidades','Países','Objetos de casa','Profissões',
@@ -22,29 +22,44 @@ export function drawAlphabet(people:Contestant[],variant?:string,previous?:Alpha
 }
 
 export function decide(r:Alphabet,player:string,input:AlphabetAction,now:number) {
+  if(input.action==='review' && now>=r.ends){
+    const step=reviewAt(r,now)
+    if(!step || step.result || input.entry!==step.entry.id || typeof input.valid!=='boolean')
+      throw new Invalid('Votação encerrada.')
+    if(step.entry.player===player || step.vote?.voters.includes(player)) throw new Invalid('Voto não permitido.')
+    const vote=step.vote??{voters:[],yes:0}
+    vote.voters.push(player)
+    if(input.valid) vote.yes++
+    if(vote.voters.length===r.players.length-1) vote.closed=now
+    r.reviews??={}
+    r.reviews[step.entry.id]=vote
+    r.version++
+    return
+  }
   if (now<r.starts || now>=r.ends) throw new Invalid('Fora do tempo.')
-  if (r.poll && r.poll.until<=now) delete r.poll
-  if(input.action==='challenge') {
-    if (r.poll) throw new Invalid('Já há uma votação em andamento.')
-    const entry=Object.entries(r.entries).find(([,e])=>e.id===input.entry)
-    if (!entry || entry[1].reviewed || entry[1].player===player) throw new Invalid('Essa palavra não pode ser revisada.')
-    r.poll={letter:entry[0],entry:entry[1].id,until:Math.min(now+10000,r.ends),votes:{[player]:false}}
-    // A contestação já conta como voto contra.
-    entry[1].reviewed=true
-  } else if(input.action==='vote') {
-    if(!r.poll || r.poll.entry!==input.entry || typeof input.valid!=='boolean') throw new Invalid('Votação encerrada.')
-    if(player in r.poll.votes) throw new Invalid('Você já votou.')
-    r.poll.votes[player]=input.valid
-  } else throw new Invalid('Ação desconhecida.')
-  const votes=Object.values(r.poll.votes)
-  const against=votes.filter(v=>!v).length
-  const removed=against>r.players.length/2
-  if(removed || votes.length-against>=Math.ceil(r.players.length/2)) {
-    const letter=r.poll.letter
-    const word=r.entries[letter].word
-    if(removed) delete r.entries[letter]
-    r.notice={text:removed?word+' saiu!':word+' vale!',at:now}
-    delete r.poll
+  const pair=Object.entries(r.entries).find(([,e])=>e.id===input.entry)
+  if(!pair || pair[1].player===player) throw new Invalid('Essa palavra não pode ser revisada.')
+  const [key,entry]=pair
+  const vote=r.reviews?.[entry.id]??{voters:[],yes:0}
+  if(input.action==='challenge' && !entry.reviewed){
+    entry.reviewed=true
+    r.challenges??=[]
+    r.challenges.push(key)
+  } else if(input.action!=='vote' || !entry.reviewed || typeof input.valid!=='boolean' || vote.voters.includes(player)){
+    throw new Invalid('Voto não permitido.')
+  }
+  vote.voters.push(player)
+  if(input.action==='vote' && input.valid) vote.yes++
+  r.reviews??={}
+  r.reviews[entry.id]=vote
+  if(vote.voters.length===r.players.length-1){
+    r.challenges=r.challenges?.filter(k=>k!==key)
+    const removed=vote.yes===0
+    if(removed){
+      delete r.entries[key]
+      delete r.reviews[entry.id]
+    }
+    r.notice={text:entry.word+(removed?' saiu!':' fica para a revisão.'),at:now}
   }
   r.version++
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { Socket } from 'socket.io-client'
-import { letters, initial, normalize, standings, type Alphabet, type AlphabetAction } from '../alphabet-model.js'
+import { letters, initial, normalize, standings, reviewAt, approved, type Alphabet, type AlphabetAction } from '../alphabet-model.js'
 import { Avatar } from './Avatar.js'
 import './alphabet.css'
 
@@ -49,9 +49,13 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
   const now=clock+delta
   const countdown=Math.ceil((r.starts-now)/1000)
   const seconds=Math.max(0,Math.ceil((r.ends-now)/1000))
-  const finished=seconds===0
-  const poll=r.poll && r.poll.until>now?r.poll:undefined
-  const ranking=standings(r)
+  const step=seconds===0?reviewAt(r,now):undefined
+  const author=step && r.players.find(p=>p.id===step.entry.player)
+  const finished=seconds===0 && !step
+  useEffect(()=>{if(seconds===0) menu.current?.close()},[seconds===0])
+  const queue=(r.challenges??[]).map(k=>r.entries[k]).filter(e=>e && e.player!==me && !r.reviews?.[e.id].voters.includes(me))
+  const poll=queue[0]
+  const ranking=standings(r,finished)
   const winners=ranking.filter(p=>p.points===ranking[0].points)
   const mine=ranking.find(p=>p.id===me)
   const notice=warning.until>clock && warning.notice===(r.notice?.at??0)
@@ -72,7 +76,7 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
     e.preventDefault()
     field.current?.focus({preventScroll:true})
     const text=word.trim()
-    if(!text || finished || countdown>0) return
+    if(!text || !seconds || countdown>0) return
     if (r.letter && initial(text)!==r.letter) return message('Comece com '+r.letter+'.')
     if(r.entries[r.letter?normalize(text):initial(text)]) {
       field.current?.select()
@@ -94,7 +98,7 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
       <div className="abar">
         <button onClick={()=>menu.current?.showModal()} aria-label="Ver placar e opções">☰</button>
         <div><small>ALFABETO</small><h2>{r.theme}</h2></div>
-        <strong className={seconds<=10?'urgent':''}>{finished?'Fim':seconds>=60?'1:00':'0:'+String(seconds%60).padStart(2,'0')}</strong>
+        <strong className={seconds<=10?'urgent':''}>{step?(step.result?'✓':Math.ceil((step.deadline-now)/1000)+'s'):finished?'Fim':seconds>=60?'1:00':'0:'+String(seconds%60).padStart(2,'0')}</strong>
       </div>
       {!connected && <p role="status">Reconectando…</p>}
       {error && <p role="alert">{error}</p>}
@@ -103,6 +107,22 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
         <b key={countdown}>{Math.min(3,countdown)}</b>
         {r.letter && <strong>Letra {r.letter}</strong>}
         <p>{r.letter?'Escreva palavras do tema que comecem com '+r.letter+'.':'Envie uma palavra do tema para cada letra livre.'}</p>
+      </div> : step ? <div className="finalBoard" key={step.entry.id}>
+        <div className="panel wordVote" aria-live="polite">
+          <strong>Palavra {step.index+1} de {step.total}{r.letter?' · Letra '+r.letter:''}</strong>
+          <h2>{step.entry.word}</h2>
+          {author && <div className="person"><Avatar color={author.color}/><strong>{author.name}{author.id===me?' (você)':''}</strong></div>}
+          {step.result ? <>
+            <h3>{approved(r,step.entry)?'Valeu! +1 ponto':'Não valeu · 0 pontos'}</h3>
+            <p>{step.vote?.yes??0} a favor · {(step.vote?.voters.length??0)-(step.vote?.yes??0)} contra</p>
+          </> : <>
+            {step.entry.player===me?<p>Sua palavra! A turma está votando.</p>:step.vote?.voters.includes(me)?<p>Voto confirmado!</p>:
+              [true,false].map(valid=><button key={String(valid)} className={'choice '+(valid?'mint':'pink')} disabled={!connected || pending}
+                onClick={()=>send('review',{entry:step.entry.id,valid})}>{valid?'Vale':'Não vale'}</button>)}
+            <small>{step.vote?.voters.length??0}/{r.players.length-1} votos</small>
+            {warning.until>clock && <p role="alert">{warning.text}</p>}
+          </>}
+        </div>
       </div> : finished && !review ? <div className="finalBoard">
         <div className="panel">
           <h2>{!ranking[0].points?'Ninguém pontuou!':winners.length>1?'Empate!':winners[0].name+' venceu!'}</h2>
@@ -121,11 +141,10 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
         {!finished && <div className="alerts">
           <div aria-live="polite" className="notice" title={notice}>{notice}</div>
           {poll && <div className="ballot">
-            <strong title={r.entries[poll.letter].word}>{r.entries[poll.letter].word}?</strong>
-            <small>{Math.ceil((poll.until-now)/1000)}s</small>
-            {me in poll.votes?<span>Votou · {Object.keys(poll.votes).length}/{r.players.length}</span>:
-              <div>{[true,false].map(valid=><button disabled={pending} key={String(valid)} onPointerDown={keep}
-                onClick={()=>send('vote',{entry:poll.entry,valid})}>{valid?'Vale':'Não vale'}</button>)}</div>}
+            <strong title={poll.word}>{poll.word}?</strong>
+            <small>{queue.length} pend.</small>
+            <div>{[true,false].map(valid=><button disabled={pending} key={String(valid)} onPointerDown={keep}
+              onClick={()=>send('vote',{entry:poll.id,valid})}>{valid?'Vale':'Não vale'}</button>)}</div>
           </div>}
         </div>}
         <div className={'letters'+(r.letter?' stream':'')}>
@@ -133,12 +152,13 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
           {(r.letter?Object.keys(r.entries).sort((a,b)=>r.entries[b].seq-r.entries[a].seq):letters).map(l=>{
             const e=r.entries[l]
             const player=e && r.players.find(p=>p.id===e.player)
-            return <div key={l} className={'letter'+(e?' filled':'')}>
+            return <div key={l} className={'letter'+(e?' filled':'')+(finished && e && !approved(r,e)?' rejected':'')}>
               <b>{r.letter||l}</b>
               {e && <>
                 <div><strong>{e.word}</strong><small>{player?.name}</small></div>
+                {finished && <strong>{approved(r,e)?'+1':'0'}</strong>}
                 {!finished && !e.reviewed && me!==e.player && <button title="Questionar a palavra" onPointerDown={keep}
-                  aria-label={'Vale '+e.word+'?'} disabled={!!poll || pending} onClick={()=>send('challenge',{entry:e.id})}>Vale?</button>}
+                  aria-label={'Vale '+e.word+'?'} disabled={pending} onClick={()=>send('challenge',{entry:e.id})}>Vale?</button>}
               </>}
             </div>
           })}
@@ -152,7 +172,7 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
       </>}
       <dialog ref={menu} className="scoreMenu">
         <h2>Placar</h2>{scores}
-        <p>Uma palavra por letra. Use “Vale?” para votar contra. A maioria da turma decide em até 10 segundos.</p>
+        <p>Use “Vale?” para votar contra. Durante a rodada, a palavra só sai se todos os outros votarem contra. Na revisão final, os votos anteriores contam. Só a maioria contra tira o ponto. Quem escreveu não vota.</p>
         <button className="choice mint" onClick={()=>menu.current?.close()}>Fechar</button>
         <button className="back" disabled={busy} onClick={()=>{
           if(confirm(leader?'Encerrar a partida para todos?':'Sair da sala?')) command(leader?'finish':'leave')
