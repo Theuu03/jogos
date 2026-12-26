@@ -31,7 +31,7 @@ test('Última! · privacidade, distribuição das pretas e efeitos entre servido
   const ok=async p=>assert.deepEqual(await p,{})
   const game='ultima'
   await ok(host.request('select',{game}))
-  const settings={regular:3,special:18}
+  const settings={regular:3,special:18,cut:true}
   assert.ok((await b.request('configure',{settings})).error)
   assert.deepEqual(await host.request('configure',{settings}),{settings})
   await all(s=>s.match?.deal?.special===18)
@@ -47,6 +47,7 @@ test('Última! · privacidade, distribuição das pretas e efeitos entre servido
   }
   assert.equal(ids.size,63)
   const [a,next,third]=clients.map((_,i)=>clients.find(s=>s.r.me===(host.r.turn+i)%3))
+  await all(s=>s.r.cut && Date.now()>=s.r.readyAt)
   assert.ok((await next.play('buy')).error)
   assert.ok((await a.play('card',next.r.hand[0].id)).error)
   const old={action:'buy',id:a.r.id,poll:a.r.rev}
@@ -56,13 +57,13 @@ test('Última! · privacidade, distribuição das pretas e efeitos entre servido
   assert.equal(a.r.hand.length,22)
   const wild=['+2','link','rain','block','reverse'].map(v=>a.r.hand.find(c=>c.value===v)).find(Boolean)
   await ok(a.play('card',wild.id))
-  await all(s=>s.r.impact?.effect===wild.value)
+  await all(s=>s.r.scene?.effect===wild.value && Date.now()>=s.r.readyAt)
   if(wild.value==='+2'||wild.value==='link'){
     const targets=wild.value==='+2'?[third.r.me]:[a.r.me,next.r.me]
     assert.ok((await next.play('pick',targets)).error)
     await ok(a.play('pick',targets))
   }
-  await all(s=>s.r.phase==='color')
+  await all(s=>s.r.phase==='color' && Date.now()>=s.r.readyAt)
   if(wild.value==='+2') assert.equal(third.r.hand.length,23)
   if(wild.value==='link') assert.equal(third.r.links.length,1)
   assert.ok((await next.play('color','azul')).error)
@@ -70,7 +71,7 @@ test('Última! · privacidade, distribuição das pretas e efeitos entre servido
   const after=['block','reverse'].includes(wild.value)?third:next
   await all(s=>s.r.suit==='azul' && s.r.turn===after.r.me)
   const count=after.r.hand.length
-  await wait(20500)
+  await wait(after.r.deadline-Date.now()+500)
   await all(s=>s.r.turn!==after.r.me)
   assert.equal(after.r.hand.length,count+2)
   await ok(host.request('finish'))

@@ -48,7 +48,9 @@ A reserva de cada código usa um bloqueio transacional no PostgreSQL. Para forç
 
 Disponível com um celular por pessoa. O líder escolhe quantas cartas comuns e pretas cada participante recebe. O padrão é 4 comuns e 1 preta. O servidor embaralha 80 cartas comuns e 54 pretas. São 10 de cada tipo, exceto Conexão, com 4. A distribuição usa todas as pretas disponíveis antes de completar vagas de pretas com cartas comuns. A abertura sempre usa uma carta comum. Cada celular recebe sua própria mão e a contagem das outras.
 
-O turno dura 20 segundos. Compras livres mantêm o prazo. Sem jogar, quem já comprou recebe mais uma carta e quem não comprou recebe duas. Toda carta preta dá ao autor 20 segundos para escolher a próxima cor após resolver o efeito. Se o tempo acabar, a escolha é aleatória.
+O turno dura 25 segundos. Compras livres mantêm o prazo. Sem jogar, quem já comprou recebe mais uma carta e quem não comprou recebe duas. Toda carta preta dá ao autor 20 segundos para escolher a próxima cor após resolver o efeito. Se o tempo acabar, a escolha é aleatória. As cenas de 2 segundos e o aviso de vez de 1,2 segundo têm tempo próprio.
+
+O líder pode ativar o corte antes da partida. Fora da vez, quem tem uma carta comum idêntica à última jogada pode cortar. A ordem segue a partir de quem cortou, no sentido atual. A carta inicial do monte não permite corte.
 
 - **+4** passa a vez de quem compra. Outro +4 acumula a dívida e transfere a escolha de cor para quem o jogou. Se o prazo expirar, o devedor compra o total mais uma carta.
 - **Bloqueio** pula o próximo jogador. **Inversão** muda o sentido a partir de quem jogou.

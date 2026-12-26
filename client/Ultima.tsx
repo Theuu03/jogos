@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {colors,type Face,type TableView,type Special} from '../ultima-model.js'
+import {colors,identicalCommon,turnMs,type Face,type TableView,type Special,type Scene} from '../ultima-model.js'
 import {Avatar} from './Avatar.js'
 import './ultima.css'
 
@@ -18,7 +18,12 @@ const icons={
   link:'M10 7l3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3m1 6 8-8'
 }
 function SymbolMark({value}:{value:Face['value']}){
-  if(typeof value==='number'||value==='+4'||value==='+2') return <>{value}</>
+  if(value==='+2') return <svg className="aimTwo" viewBox="0 0 70 46" aria-hidden="true">
+    <text x="0" y="30" fill="currentColor" fontFamily="Arial Black,Arial" fontWeight="1000" fontSize="31">+2</text>
+    <path d="M10 36 Q32 46 48 27 M39 27 L49 25 49 35" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+    <circle cx="59" cy="11" r="7" fill="currentColor"/><path d="M49 25 Q50 17 59 20 Q69 18 69 33 H54 V25Z" fill="currentColor"/>
+  </svg>
+  if(typeof value==='number'||value==='+4') return <>{value}</>
   return <svg className="blackMark" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[value]}/></svg>
 }
 function Card({face}:{face?:Face}){
@@ -132,16 +137,20 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
     else details.current?.close()
   },[dialog])
   const now=clock+offset
-  const seconds=Math.max(0,Math.ceil((r.deadline-now)/1000))
+  const readyAt=r.readyAt??0
+  const paused=now<readyAt
+  const seconds=Math.max(0,Math.ceil((r.deadline-Math.max(readyAt,now))/1000))
   const color=r.phase==='color'
   const picking=r.phase==='target'||r.phase==='link'
   const actor=color||picking?r.picker:r.turn
   const mine=r.me===actor
   const active=r.phase==='turn'
-  const can=active && mine && connected && !busy && seconds>0
+  const live=active && !paused && connected && !busy && seconds>0
+  const can=live && mine
   const choosing=r.phase==='choice'
   const final=r.phase==='final'
   const top=r.pile.at(-1)!.card
+  const cut=live && !mine && r.cut && !r.debt && history.length>0 && r.hand.find(c=>identicalCommon(c,top))
   const face=dialog==='details'?chosen:dialog==='played'?played?.card??top:undefined
   function explainTop(){setEntry(undefined);show('played')}
   const who=r.players[actor].name
@@ -151,12 +160,15 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
     'Jogue '+top.color+', '+top.value+' ou uma preta'
   const act=(action:string,value?:unknown)=>{show(undefined);send(action,value)}
   const problem=!connected?'Reconectando…':error
-  const flash=r.last && now<r.last.until
+  const scene=r.scene && now<r.scene.until?r.scene:undefined
+  const cue=paused && !scene && active
+  const overlay=scene?<Impact key={scene.until} {...scene} last={r.last?.until===scene.until && scene.title!=='Última!'?r.last.name:undefined}/>:
+    cue?<div className="turnCue" role="status"><b>{mine?'Sua vez!':'Vez de '+who}</b></div>:null
+  const info=dialog==='details'||dialog==='history'||dialog==='played'
   const notice=r.notice && now<r.notice.until?r.notice.text:''
   const modal=dialog==='buy'||dialog==='menu'||choosing||final||((color||picking)&&mine)
-  const impact=r.impact && now<r.impact.until?r.impact:undefined
-  return <div className={'ultima'+(mine&&(active||color||picking)?' myTurn':'')}>
-    <div className="utWrap" inert={modal}>
+  return <div className={'ultima'+(mine&&!scene&&(active||color||picking)?' myTurn':'')}>
+    <div className="utWrap" inert={modal||paused}>
       <div className="utHeader">
         <button aria-label="Opções da partida" onClick={()=>show('menu')}>☰</button>
         <div><small>ÚLTIMA! · ESPECIAL {r.direction===-1?'←':'→'}</small><h2>{final?'Placar':choosing?'Fim de mão':mine?'Sua vez!':'Vez de '+who}</h2></div>
@@ -171,8 +183,8 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
       </div>
       {!!r.links.length && <div className="linksBar">{r.links.map(([a,b])=><span key={a}><SymbolMark value="link"/>{r.players[a].name} + {r.players[b].name}</span>)}</div>}
       <div className="utTable">
-        <div className="utHint" role="status">{problem||notice||(mine||!r.debt?instruction:'Compra de '+r.debt+' para '+who)}</div>
-        <div className={'piles'+(impact?' struck':'')}>
+        <div className="utHint" role="status">{problem||(cut?'Corte disponível · '+cut.value+' '+cut.color:notice)||(mine||!r.debt?instruction:'Compra de '+r.debt+' para '+who)}</div>
+        <div className={'piles'+(scene?' struck':'')}>
           <div><button className="discard" aria-label="Explicar carta da mesa" onClick={explainTop}>
             {r.pile.map(({card,angle})=><div key={card.id} style={{transform:'rotate('+angle+'deg)'}}><Card face={card}/></div>)}
           </button><b className={r.suit??''}>{r.suit?'Cor · '+r.suit:'Na mesa'}</b></div>
@@ -185,13 +197,14 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
       </div>
       <div className="utBottom">
         <div className="utCounts"><strong>Sua mão · {r.hand.length}</strong>
-          <small>{r.winners.includes(r.me)?'Você terminou!':active && mine?(r.debt?'Compra forçada +'+r.debt:'Compra livre'):'Aguarde sua vez'}</small>
+          <small>{r.winners.includes(r.me)?'Você terminou!':cut?'Você pode cortar!':active && mine?(r.debt?'Compra forçada +'+r.debt:'Compra livre'):'Aguarde sua vez'}</small>
         </div>
         <HandFan hand={r.hand} index={index} select={select}/>
         <div className="cardActions">
           {chosen && <button className="cardInfo" onClick={()=>show('details')}>Detalhes</button>}
           {active && mine && !!r.debt && <button disabled={!can} onClick={()=>show('buy')}>Comprar {r.debt}</button>}
-          <button disabled={!can||!chosen} onClick={()=>act('card',chosen?.id)}>Jogar carta</button>
+          {cut?<button className="cutNow" onClick={()=>act('cut',cut.id)}>Cortar · {cut.value} {cut.color}</button>:
+            <button disabled={!can||!chosen} onClick={()=>act('card',chosen?.id)}>Jogar carta</button>}
         </div>
       </div>
     </div>
@@ -217,16 +230,17 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
       </>}
       {active && mine && <strong>Sua vez · {seconds}s</strong>}
       <button className="choice mint" onClick={()=>show(undefined)}>Voltar à mesa</button>
-      {impact && <Impact key={impact.until} {...impact}/>}
+      {info && overlay}
     </dialog>
-    {impact && dialog!=='details' && <Impact key={impact.until} {...impact}/>}
-    {modal && <div className="utShade"><section role="dialog" aria-modal="true" className="panel">
+    {!info && overlay}
+    {modal && !paused && <div className="utShade"><section role="dialog" aria-modal="true" className="panel">
       {problem && <p role="alert">{problem}</p>}
       {dialog==='menu'?<>
         <h2>Última! · Especial</h2>
         <button className="choice" onClick={explainTop}>{history.length?'Explicar última carta':'Explicar carta da mesa'}</button>
         <button className="choice" onClick={()=>show('history')}>Histórico de jogadas</button>
-        <p>Combine cor ou número em até 20 segundos. Toque no monte para comprar sem passar a vez.</p>
+        <p>Combine cor ou número em até {turnMs/1000} segundos. Toque no monte para comprar sem passar a vez.</p>
+        {r.cut && <p>Corte ativo. Fora da sua vez, use uma carta comum idêntica à última jogada para cortar. A ordem segue a partir de você.</p>}
         <p>Sobre uma compra forçada, jogue outro +4 ou compre e passe. Quem jogou o último +4 escolhe a cor.</p>
         <button className="choice mint" onClick={()=>show(undefined)}>Voltar à mesa</button>
         <button className="back" onClick={()=>{if(confirm(leader?'Encerrar a partida para todos?':'Sair da sala?'))act(leader?'finish':'leave')}}>{leader?'Encerrar partida':'Sair da sala'}</button>
@@ -250,7 +264,6 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
           <><p>Aguardando o líder da sala.</p><button className="back" onClick={()=>act('leave')}>Sair da sala</button></>}
       </>}
     </section></div>}
-    {flash && <div className="lastFlash" key={r.last!.until} role="status"><strong>Última!</strong><b>{r.last!.name}</b></div>}
   </div>
 }
 
@@ -273,13 +286,15 @@ function PickPlayers({r,seconds,disabled,send}:{r:TableView;seconds:number;disab
     {link && <button className="choice mint" disabled={disabled||selected.length!==2} onClick={()=>send('pick',selected)}>Conectar · {selected.length}/2</button>}
   </>
 }
-function Impact({total,effect='+4'}:{total:number;effect:Special}){
-  return <div className="wildImpact" role="status">
+function Impact({title,text,effect,color,last}:Scene & {last?:string}){
+  return <div className="sceneShade"><div className={'wildImpact '+(color??'')} role="status">
     <div aria-hidden="true">{Array.from({length:12},(_,i)=><span key={i} style={{transform:'rotate('+i*30+'deg)'}}/>)}</div>
     {effect==='+4'?<svg className="impactMark" viewBox="0 0 146 98" role="img" aria-label="+4">
       <path d="M24 20H42V40H61V58H42V78H24V58H5V40H24Z M105 5H128V51H139V68H128V84H107V68H70V51Z M92 51H107V30Z"
         fill="var(--yellow)" fillRule="evenodd" stroke="var(--ink)" strokeWidth="7" strokeLinejoin="round" paintOrder="stroke fill"/>
-    </svg>:<b className="specialPop"><SymbolMark value={effect}/></b>}
-    <strong>{effect!=='+4'?descriptions[effect][0]:total>4?'Acumulou! +'+total:'Compra forçada!'}</strong>
-  </div>
+    </svg>:effect && <b className="specialPop"><SymbolMark value={effect}/></b>}
+    <strong>{title}</strong>
+    <p>{text}</p>
+    {last && <small>Última carta de {last}!</small>}
+  </div></div>
 }

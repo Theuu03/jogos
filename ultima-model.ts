@@ -8,12 +8,19 @@ export const copies=(value:Special)=>value==='link'?4:10
 export type Face={id:number;color:Color;value:number}|{id:number;color:'preto';value:Special}
 export type Played={card:Face;angle:number}
 export const specialCount=specials.reduce((sum,value)=>sum+copies(value),0)
-export type DealSettings={regular:number;special:number}
-export const defaults:DealSettings={regular:4,special:1}
+export type DealSettings={regular:number;special:number;cut?:boolean}
+export const defaults:DealSettings={regular:4,special:1,cut:false}
+export const turnMs=25000
+export const cueMs=1200
+export const sceneMs=2000
+export type Scene={title:string;text:string;until:number;effect?:Special;color?:Color}
+export function identicalCommon(card:Face,top:Face){
+  return card.color!=='preto' && card.color===top.color && card.value===top.value
+}
 export const maxHand=(players:number)=>Math.floor(79/Math.max(2,players))
 export const maxTotal=(players:number)=>Math.floor((80+specialCount-2)/Math.max(2,players))
 export type Table={
-  impact?:{until:number;total:number;actor:number;effect:Special}
+  cut?:boolean; readyAt?:number; scene?:Scene
   links:[number,number][]; direction:1|-1
   id:string; rev:number; phase:'turn'|'color'|'target'|'link'|'choice'|'final'
   turn:number; deadline:number; debt:number; picker:number; suit?:Color

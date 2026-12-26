@@ -11,9 +11,12 @@
 .pickList .avatar { width:32px; height:32px; flex:none }
 .pickList small { display:block }
 .pickList button[aria-pressed=true] { background:var(--mint) }
-.ultima:has(.utShade) .wildImpact { top:8%; scale:.68 }
-.ultima:has(.utShade) .lastFlash { align-content:end; padding-bottom:4vh }
-.ultima:has(.utShade) .lastFlash strong { font-size:32px }
+.aimTwo { width:1.8em; display:block }
+.tile small .aimTwo { width:1.52em }
+.tile small:has(.aimTwo) { left:5% }
+.tile small:last-child:has(.aimTwo) { left:auto; right:5% }
+.cutOption { display:flex; align-items:center; gap:9px; border-top:2px dashed; padding-top:10px; cursor:pointer }
+.cutOption input { width:22px; height:22px; accent-color:var(--ink) }
 .dealOptions { display:grid; gap:10px; padding:12px; border:2px dashed; border-radius:18px }
 .dealOptions>div { display:flex; align-items:center; gap:12px }
 .dealOptions>div>:first-child { margin-left:auto }
@@ -25,10 +28,18 @@ body:has(.ultima) { overflow:hidden }
   position:fixed; inset:0; z-index:4; background:inherit; isolation:isolate;
 }
 .ultima.myTurn::after {
-  content:''; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 22px 6px #fff87b;
-  animation:utGlow 2.4s ease-in-out infinite alternate
+  content:''; position:absolute; inset:0; z-index:4; pointer-events:none; box-shadow:inset 0 0 38px 10px #fff87b;
+  animation:utGlow 2.8s ease-in-out infinite
 }
-@keyframes utGlow { from { box-shadow:inset 8px -6px 26px 2px #fff98f } to { box-shadow:inset -8px 6px 35px 5px #86ffcf } }
+@keyframes utGlow {
+  0%,100% { box-shadow:inset 16px 12px 38px 7px #fff87b,inset -14px -10px 32px 4px #75ffd8 }
+  25% { box-shadow:inset -16px 13px 44px 8px #fff87b,inset 14px -12px 36px 5px #75ffd8 }
+  50% { box-shadow:inset -16px -12px 38px 7px #fff87b,inset 14px 10px 32px 4px #75ffd8 }
+  75% { box-shadow:inset 16px -13px 44px 8px #fff87b,inset -14px 12px 36px 5px #75ffd8 }
+}
+.myTurn .utHeader h2,.cardActions button.cutNow { background:var(--mint); border-radius:14px; padding:4px 12px; animation:utPending 1.4s ease-in-out infinite }
+.myTurn .utHeader .hot { animation:utPending .65s ease-in-out infinite }
+@keyframes utPending { 50% { scale:1.055; rotate:-2deg; box-shadow:0 0 0 5px #fff9a699 } }
 .utWrap { height:100%; max-width:920px; margin:auto; display:flex; flex-direction:column; gap:12px; padding:18px 0 max(18px,env(safe-area-inset-bottom)); overflow-y:auto }
 .utHeader,.utCounts,.cardActions,.seats,.seat,.piles,.handScroll { display:flex; align-items:center }
 .utHeader,.utCounts { justify-content:space-between; padding:0 18px; gap:8px }
@@ -136,24 +147,33 @@ body:has(.ultima) { overflow:hidden }
 .faceInfo .tile { transform:rotate(-6deg); margin:5px 0 9px }
 .faceInfo p { margin:0; font-size:16px }
 .faceInfo .choice { width:100%; height:auto; font-size:18px }
-.wildImpact {
-  position:fixed; top:34%; left:50%; width:240px; margin-left:-120px; z-index:6;
-  display:grid; justify-items:center; pointer-events:none; color:var(--ink);
-  animation:utBurst 1.3s both
+.sceneShade,.turnCue { position:fixed; inset:0; z-index:6; display:grid; place-items:center; background:#21193680; overflow:hidden; pointer-events:none }
+.turnCue { background:#21193640; animation:utCue 1.2s both }
+.turnCue b,.wildImpact strong { font:1000 clamp(26px,7vw,44px)/1.1 Arial,sans-serif; text-align:center; padding:12px 18px; background:var(--tone,var(--yellow)); border:4px solid; border-radius:24px 14px; box-shadow:4px 6px var(--ink); transform:rotate(-4deg); overflow-wrap:anywhere }
+.turnCue b { max-width:90%; background:var(--paper) }
+.myTurn .turnCue b { font-size:clamp(40px,13vw,82px); background:var(--yellow); box-shadow:4px 6px var(--ink),10px 13px var(--pink) }
+@keyframes utCue {
+  0% { opacity:0; translate:-26% 0; scale:.78 }
+  24% { opacity:1; translate:1% 0; scale:1.05 }
+  38%,74% { translate:0 0; scale:1; opacity:1 }
+  100% { translate:18% 0; scale:.92; opacity:0 }
 }
+.wildImpact {
+  position:relative; width:min(84vw,410px); display:grid; justify-items:center; text-align:center;
+  color:var(--ink); animation:utBurst 2s both; overflow-wrap:anywhere
+}
+.wildImpact p,.faceInfo .wildImpact p,.wildImpact small { background:var(--paper); margin:8px 0 0; font-size:clamp(17px,4.8vw,24px); font-weight:900; padding:9px 16px; border:3px solid; border-radius:14px; box-shadow:2px 4px; rotate:2deg }
+.wildImpact small { font-size:16px; background:var(--mint); rotate:-2deg }
 .impactMark {
   height:clamp(66px,12vh,100px); overflow:visible;
   filter:drop-shadow(1px 4px var(--ink)) drop-shadow(3px 4px var(--pink));
   transform:rotate(-11deg); margin-bottom:8px
 }
-.wildImpact strong { background:var(--ink); color:white; border:2px solid var(--paper); padding:6px 14px; border-radius:12px; transform:rotate(-4deg) }
 .wildImpact>div,.wildImpact span { position:absolute; top:40%; left:50% }
 .wildImpact span::after { content:''; display:block; position:absolute; width:9px; height:24px; border:2px solid; border-radius:10px; background:var(--mint); animation:utRay .8s both }
 .wildImpact span:nth-child(3n)::after { background:var(--pink) }
 .wildImpact span:nth-child(3n+1)::after { background:var(--yellow) }
 .wildImpact span:nth-child(even)::after { animation-delay:80ms; height:12px }
-.utShade~.lastFlash,.ultima:has(.wildImpact) .lastFlash { align-content:end; padding-bottom:12vh }
-.ultima:has(.wildImpact) .lastFlash strong { font-size:min(12vw,54px) }
 @keyframes utBurst {
   0% { opacity:0; transform:scale(.35) rotate(16deg) }
   14% { opacity:1; transform:scale(1.24) rotate(-4deg) }
@@ -175,13 +195,10 @@ body:has(.ultima) { overflow:hidden }
   62% { transform:scale(1.06) }
 }
 @keyframes utRattle { 30% { transform:translate(4px,-6px) rotate(4deg) } 60% { transform:translate(-2px,1px) rotate(-2deg) } }
-.utShade,.lastFlash { position:absolute; inset:0; z-index:3; background:#21193682; display:grid; place-items:center; overflow:auto; padding:16px 0 }
+.utShade { position:absolute; inset:0; z-index:3; background:#21193682; display:grid; place-items:center; overflow:auto; padding:16px 0 }
 .utShade .panel { overflow-wrap:anywhere }
 .utColors { display:grid; grid-template-columns:1fr 1fr; gap:12px }
 .utColors button { background:var(--tone); padding:16px 0; text-transform:capitalize }
-.lastFlash { pointer-events:none; align-content:center; background:#21193645 }
-.lastFlash strong,.lastFlash b { background:var(--yellow); border:4px solid; border-radius:28px 16px; box-shadow:4px 7px; font:1000 min(19vw,94px) Arial; padding:8px 20px; transform:rotate(-9deg); animation:utPop .3s ease-out }
-.lastFlash b { background:var(--paper); font-size:24px; transform:rotate(3deg); max-width:90%; overflow-wrap:anywhere }
 @keyframes utPop { from { transform:scale(.4) rotate(10deg) } 70% { transform:scale(1.09) rotate(-10deg) } }
 @media(max-height:710px){
   .utWrap { gap:4px; padding:8px 0 12px }

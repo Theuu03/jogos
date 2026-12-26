@@ -36,6 +36,9 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
       </div>
     })}
     <small>80 comuns e {specialCount} pretas aleatórias</small>
+    <label className="cutOption"><input type="checkbox" checked={!!deal.cut} disabled={waiting||busy}
+      onChange={e=>configure?.({...deal,cut:e.target.checked})}/> Corte</label>
+    <small>Fora da sua vez, jogue uma carta comum da mesma cor e número da última jogada. A partida segue a partir de você. Cartas pretas não valem.</small>
     {deal.special*count>specialCount && <small>Depois de distribuir todas as pretas, as vagas restantes recebem comuns.</small>}
   </div>:selected?.id==='stop' && <StopOptions value={match.settings??defaultStop} busy={busy} save={waiting?undefined:configure}/>
 

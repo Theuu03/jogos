@@ -15,7 +15,69 @@ function verify(r){
   const all=[...r.stock,...r.hands.flat(),...r.pile.map(c=>c.id)]
   assert.deepEqual(all.sort((a,b)=>a-b),Array.from({length:134},(_,i)=>i))
 }
-const move=(r,actor,action,value)=>cardMove(r,people[actor].id,actor===0,action,value,r.rev,100)
+const move=(r,actor,action,value)=>cardMove(r,people[actor].id,actor===0,action,value,r.rev,r.readyAt??100)
+test('Corte exige opção ativa, jogada anterior, mesma cor e número e respeita o sentido',()=>{
+  const r=fixture([[3,4,5],[23,6,90,10],[13,8,9]])
+  r.cut=true
+  assert.throws(()=>move(r,1,'cut',10))
+  r.direction=-1
+  move(r,0,'card',3)
+  assert.throws(()=>move(r,2,'cut',13))
+  r.direction=1
+  r.turn=1
+  r.cut=false
+  assert.throws(()=>move(r,2,'cut',13))
+  r.cut=true
+  assert.throws(()=>move(r,2,'cut',8))
+  r.turn=0
+  assert.throws(()=>move(r,1,'cut',23))
+  assert.throws(()=>move(r,1,'cut',90))
+  r.direction=-1
+  const rev=r.rev
+  move(r,2,'cut',13)
+  assert.equal(r.turn,1)
+  assert.equal(r.history.at(-1).actor,2)
+  assert.equal(r.scene.title,'Corte!')
+  assert.throws(()=>cardMove(r,'Bia',false,'card',23,rev,r.readyAt))
+  verify(r)
+})
+test('Corte com a última carta registra vitória antes de retomar a ordem',()=>{
+  const r=fixture([[3,4,5],[23,6],[13]])
+  r.cut=true
+  move(r,0,'card',3)
+  move(r,2,'cut',13)
+  assert.deepEqual(r.winners,[2])
+  assert.equal(r.phase,'choice')
+  assert.equal(r.turn,0)
+  move(r,0,'continue')
+  assert.equal(r.deadline-r.readyAt,25000)
+  verify(r)
+})
+test('Saída durante uma cena mantém todo o tempo do próximo jogador',()=>{
+  const r=fixture([[3,4],[23,6],[13,9]])
+  move(r,0,'card',3)
+  departures(r,new Set(['Ana','Caio']),r.scene.until-1000)
+  assert.equal(r.turn,2)
+  assert.equal(r.readyAt,r.scene.until+1200)
+  assert.equal(r.deadline-r.readyAt,25000)
+  verify(r)
+})
+test('A cena e o aviso de vez preservam os prazos e bloqueiam ações antecipadas',()=>{
+  const r=fixture([[100,1],[2],[3]])
+  assert.equal(r.deadline-r.readyAt,25000)
+  const now=r.readyAt
+  move(r,0,'card',100)
+  assert.equal(r.scene.until,now+2000)
+  assert.throws(()=>cardMove(r,'Ana',true,'pick',[1],r.rev,r.readyAt-1))
+  move(r,0,'pick',[1])
+  assert.match(r.scene.text,/Ana.*Bia/)
+  assert.equal(r.deadline-r.readyAt,20000)
+  move(r,0,'color','azul')
+  assert.match(r.scene.text,/Ana.*azul/)
+  assert.equal(r.readyAt-r.scene.until,1200)
+  assert.equal(r.deadline-r.readyAt,25000)
+  assert.throws(()=>cardMove(r,'Bia',false,'buy',null,r.rev,r.readyAt-1))
+})
 test('histórico público preserva autoria e ordem após reciclar o descarte',()=>{
   const r=fixture([[1,4],[2,5],[3,6]])
   assert.deepEqual(tableView(r,'Ana').history,[])
@@ -74,11 +136,11 @@ test('Bloqueio pula uma vez e inversão troca o sentido em torno de quem jogou',
 test('+2 não pode mirar o autor, respeita o prazo e não muda a vez',()=>{
   const r=fixture([[100,1],[2],[3]])
   move(r,0,'card',100)
-  assert.equal(r.deadline,10100)
+  assert.equal(r.deadline-r.readyAt,10000)
   assert.throws(()=>move(r,0,'pick',[0]))
   assert.throws(()=>move(r,1,'pick',[2]))
-  assert.equal(expire(r,10099),false)
-  expire(r,10100)
+  assert.equal(expire(r,r.deadline-1),false)
+  expire(r,r.deadline)
   assert.equal(r.hands[0].length,1)
   assert.equal(r.hands[1].length+r.hands[2].length,4)
   assert.equal(r.phase,'color')
@@ -148,7 +210,7 @@ test('Combinação de cor e número, bloqueio fora da vez e última carta',()=>{
   assert.throws(()=>move(r,0,'card',21))
   move(r,0,'card',3)
   assert.equal(r.last.name,'Ana')
-  assert.equal(r.last.until,2100)
+  assert.equal(r.last.until,r.scene.until)
   move(r,1,'card',23)
   move(r,2,'card',43)
   assert.equal(r.turn,0)
@@ -161,11 +223,11 @@ test('Compra livre não reinicia o prazo, com multa de uma ou duas cartas',()=>{
   assert.equal(r.hands[0].at(-1),head)
   move(r,0,'buy')
   assert.equal(r.turn,0)
-  assert.equal(expire(r,19999),false)
-  assert.ok(expire(r,20000))
+  assert.equal(expire(r,r.deadline-1),false)
+  assert.ok(expire(r,r.deadline))
   assert.equal(r.hands[0].length,4)
   assert.equal(r.turn,1)
-  assert.ok(expire(r,40000))
+  assert.ok(expire(r,r.deadline))
   assert.equal(r.hands[1].length,3)
   verify(r)
 })
@@ -184,7 +246,7 @@ test('Compra forçada acumulada expira com uma multa extra e o último +4 escolh
   move(r,0,'card',60)
   verify(r)
 })
-test('Ao expirar a escolha, sorteia uma cor válida e libera 20 segundos para o próximo',()=>{
+test('Ao expirar a escolha, sorteia uma cor válida e libera 25 segundos para o próximo',()=>{
   const r=fixture([[80,2],[3],[4]])
   move(r,0,'card',80)
   move(r,1,'buy')
@@ -196,7 +258,7 @@ test('Ao expirar a escolha, sorteia uma cor válida e libera 20 segundos para o 
   assert.ok(r.notice.text.includes(r.suit))
   assert.equal(r.phase,'turn')
   assert.equal(r.turn,2)
-  assert.equal(r.deadline,limit+20000)
+  assert.equal(r.deadline,limit+2000+1200+25000)
 })
 test('O vencedor ainda escolhe a cor, sai da fila e o último duelo fecha o placar',()=>{
   const r=fixture([[80],[1],[2]])
