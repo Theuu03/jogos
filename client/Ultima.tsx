@@ -162,8 +162,18 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
   const problem=!connected?'Reconectando…':error
   const scene=r.scene && now<r.scene.until?r.scene:undefined
   const cue=paused && !scene && active
+  const otherTurn=active && !mine && !scene
+  const currentSeat=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const seat=currentSeat.current
+    const row=seat?.parentElement
+    if(scene || !seat || !row || row.scrollWidth<=row.clientWidth) return
+    const left=row.scrollLeft+seat.getBoundingClientRect().left-row.getBoundingClientRect().left
+    row.scrollTo({left:left+(seat.offsetWidth-row.clientWidth)/2,
+      behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  },[actor,readyAt,!!scene])
   const overlay=scene?<Impact key={scene.until} {...scene} last={r.last?.until===scene.until && scene.title!=='Última!'?r.last.name:undefined}/>:
-    cue?<div className="turnCue" role="status"><b>{mine?'Sua vez!':'Vez de '+who}</b></div>:null
+    cue && mine?<div className="turnCue" role="status"><b>Sua vez!</b></div>:null
   const info=dialog==='details'||dialog==='history'||dialog==='played'
   const notice=r.notice && now<r.notice.until?r.notice.text:''
   const modal=dialog==='buy'||dialog==='menu'||choosing||final||((color||picking)&&mine)
@@ -171,11 +181,16 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
     <div className="utWrap" inert={modal||paused}>
       <div className="utHeader">
         <button aria-label="Opções da partida" onClick={()=>show('menu')}>☰</button>
-        <div><small>ÚLTIMA! · ESPECIAL {r.direction===-1?'←':'→'}</small><h2>{final?'Placar':choosing?'Fim de mão':mine?'Sua vez!':'Vez de '+who}</h2></div>
+        <div><small>ÚLTIMA! · ESPECIAL {r.direction===-1?'←':'→'}</small>
+          <h2 key={readyAt} className={otherTurn?'turnName':''} aria-live="polite">
+            {final?'Placar':choosing?'Fim de mão':mine?'Sua vez!':'Vez de '+who}
+          </h2>
+        </div>
         <b className={seconds<=5?'hot':''}>{seconds}s</b>
       </div>
       <div className={'seats'+(r.players.length<=3?' compactSeats':'')}>
-        {r.players.map((p,i)=>r.left.includes(i)?null:<div key={p.id} className={'seat'+(actor===i?' current':'')}>
+        {r.players.map((p,i)=>r.left.includes(i)?null:<div key={p.id} ref={actor===i?currentSeat:null}
+          className={'seat'+(actor===i?' current':'')+(actor===i && cue && !mine?' announceSeat':'')}>
           <Avatar color={p.color}/><div><strong>{p.name}{i===r.me?' (você)':''}</strong>
           <div>{p.count?<><span className="miniDeck" aria-hidden="true">{Array.from({length:Math.min(3,p.count)},(_,n)=><span key={n}/>)}</span>
             {p.count} {p.count===1?'carta':'cartas'}</>:<b>{r.winners.indexOf(i)+1}º lugar</b>}</div></div>
