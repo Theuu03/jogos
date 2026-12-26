@@ -2,7 +2,7 @@ import type pg from 'pg'
 import {reviewAt,standings,type Alphabet} from './alphabet-model.js'
 import {phaseAt,stopView,type StopRound} from './stop.js'
 import type {Cards} from './ultima.js'
-import type {Round} from './impostor.js'
+import {pairRanking,type Round} from './impostor.js'
 
 export type ChatMessage={
   id:number; at:number; text:string; author?:string; name?:string; reply?:number
@@ -31,6 +31,7 @@ function podium(game:string,ranking:{points:number;name:string}[]){
 export function outcome(r:Round|Alphabet|StopRound|Cards,now:number){
   if(!('kind' in r)){
     if(r.phase!=='result'||now<(r.resultAt??0)) return
+    if(r.pairs) return podium('Impostor · Duplas',pairRanking(r))+' · '+r.people[r.spy].name+(r.spy===r.suspect?' foi descoberto!':' venceu como impostor!')
     const clean=(s:string)=>s.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
     return 'Impostor · '+(clean(r.word)===clean(r.guess!)?r.people[r.spy].name+' venceu como impostor!':
       'Os inocentes venceram! '+r.people.filter((_,i)=>i!==r.spy).map(p=>p.name).join(', '))

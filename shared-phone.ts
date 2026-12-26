@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Pool } from 'pg'
 import { draw, Invalid, move, view, type Person, type Round, type Move } from './impostor.js'
 
-type Request = Move & { key?:string; people?:Person[] }
+type Request = Move & { key?:string; variant?:string; people?:Person[] }
 
 // Uma chave privada por partida compartilhada. O aparelho só recebe a carta da vez.
 export async function sharedPhone(pool:Pool,data:Request) {
@@ -19,7 +19,7 @@ export async function sharedPhone(pool:Pool,data:Request) {
         return {name:p.name.trim(),color:p.color}
       })
       key=randomUUID()
-      round=await draw(db,people)
+      round=await draw(db,people,undefined,data.variant)
       await db.query('INSERT INTO app_jogos.shared_phone(id,state) VALUES($1,$2)',[key,round])
     } else {
       if (typeof key!=='string' || !/^[0-9a-f-]{36}$/.test(key)) throw new Invalid('Sessão inválida.')

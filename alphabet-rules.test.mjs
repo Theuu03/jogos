@@ -9,6 +9,16 @@ function make(n){
   return r
 }
 
+test('A votação segue a ordem de envio sem reordenar o quadro',()=>{
+  const r=make(2)
+  r.entries.A.seq=3
+  r.entries.Z={word:'Zebra',player:'b',id:'z',seq:1}
+  assert.equal(reviewAt(r,r.ends).entry.word,'Zebra')
+  decide(r,'a',{action:'review',entry:'z',valid:true},r.ends+100)
+  assert.equal(reviewAt(r,r.ends+2100).entry.word,'Anta')
+  assert.deepEqual(Object.keys(r.entries),['A','Z'])
+})
+
 test('A contestação de uma dupla já libera a letra',()=>{
   const r=make(2)
   decide(r,'b',{action:'challenge',entry:'x'},r.starts)

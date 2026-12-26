@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {move,view,Invalid} from './dist/impostor.js'
+import {move,view,Invalid,expirePairs} from './dist/impostor.js'
 
 function round(){
   return {id:'r',people:['Ana','Bia','Caio','Dani'].map(name=>({name,color:'#abcdef'})),
@@ -58,4 +58,47 @@ test('todos recebem a mesma ordem, sem eliminados e com um inocente primeiro',()
     assert.notEqual(r.order[0],r.spy)
     assert.deepEqual([...r.order].sort(),[0,1,2,3].filter(i=>!r.eliminated.includes(i)))
   }
+})
+
+function pairs(){
+  const r=round()
+  r.people.push({name:'Eva',color:'#abcdef'})
+  r.pairs={mates:[2,-1,0,4,3],words:['Lua','','Lua','Sol','Sol']}
+  r.deadline=Date.now()+45000
+  return r
+}
+
+test('Duplas restringe o desempate e oculta o resultado até o último palpite',()=>{
+  const r=pairs()
+  r.phase='talk'
+  play(r,0,'voteStart')
+  ;[1,0,0,1,2].forEach((v,i)=>play(r,i,'vote',v))
+  assert.deepEqual(view(r,2,false).runoff,[0,1])
+  assert.throws(()=>play(r,2,'vote',3),Invalid)
+  assert.throws(()=>play(r,0,'vote',0),Invalid)
+  ;[1,0,0,0,1].forEach((v,i)=>play(r,i,'vote',v))
+  assert.equal(r.phase,'partner')
+  assert.equal(view(r,0,false).suspect,undefined)
+  assert.equal(view(r,0,false).spy,undefined)
+  ;[2,0,0,1,3].forEach((v,i)=>play(r,i,'vote',v))
+  const result=view(r,0,false)
+  assert.equal(result.suspect,0)
+  assert.equal(result.spy,1)
+  assert.deepEqual(result.ranking.map(p=>p.points),[2,2,1,1,0])
+})
+
+test('Duplas online avança por tempo e ignora votos atrasados',()=>{
+  const r=pairs()
+  expirePairs(r)
+  assert.equal(r.phase,'cards')
+  for(const phase of ['talk','vote','vote','partner','result']){
+    r.deadline=Date.now()-1
+    assert.throws(()=>play(r,0,'vote',1),Invalid)
+    expirePairs(r)
+    assert.equal(r.phase,phase)
+    if(phase!=='result') assert.ok(r.deadline>Date.now())
+  }
+  assert.equal(r.deadline,undefined)
+  assert.equal(r.suspect,-1)
+  assert.ok(view(r,0,false).ranking.every(p=>p.points===0))
 })

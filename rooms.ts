@@ -1,8 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import type { Server, Socket } from 'socket.io'
-import { changeMatch, games, type Command, type Match } from './games.js'
-import { draw, interrupted, Invalid, move, view, type Move, type Round } from './impostor.js'
+import { changeMatch, games, type Command, type Match, type Recommendation } from './games.js'
+import { expirePairs, draw, interrupted, Invalid, move, view, type Move, type Round } from './impostor.js'
 import { sharedPhone } from './shared-phone.js'
 import {appendChat,outcome,type ChatMessage} from './chat.js'
 import { cardMove, checkSize, deal, tableView, tick, type Cards } from './ultima.js'
@@ -14,12 +14,12 @@ import { defaultStop, type StopAction, type StopSettings } from './stop-model.js
 import { drawStop, phaseAt, settings, stopView, updateStop, type StopRound } from './stop.js'
 
 type Member = { code: string; token: string }
-type Player = Member & { name: string; color: string; id:string; removed:boolean }
+type Player = Member & { name: string; color: string; id:string; removed:boolean; recommendation?:Recommendation }
 const present = "(seen > now() - interval '45 seconds' OR coalesce(invite_until > now(),false))"
 const active = 'NOT removed AND '+present
 const order = 'promoted DESC, joined, token'
 const missing = 'Sala não encontrada. Confira o código.'
-type State = Match & { round:Round|Alphabet|StopRound|Cards|null }
+type State = Match & { round:Round|Alphabet|StopRound|Cards|null; stop_letters?:string[] }
 function isCards(r:State['round']):r is Cards { return !!r && 'kind' in r && r.kind==='ultima' }
 function isStop(r:State['round']):r is StopRound { return !!r && 'kind' in r && r.kind==='stop' }
 function isAlphabet(r:State['round']):r is Alphabet { return !!r && 'kind' in r && r.kind==='alfabeto' }
@@ -43,6 +43,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
       ADD COLUMN IF NOT EXISTS id uuid NOT NULL DEFAULT gen_random_uuid(),
       ADD COLUMN IF NOT EXISTS promoted boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS invite_until timestamptz,
+      ADD COLUMN IF NOT EXISTS recommendation jsonb,
       ADD COLUMN IF NOT EXISTS removed boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS players_code ON app_jogos.players(code);
     CREATE TABLE IF NOT EXISTS app_jogos.matches (
@@ -50,6 +51,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
     );
     ALTER TABLE app_jogos.matches ADD COLUMN IF NOT EXISTS round jsonb, ADD COLUMN IF NOT EXISTS variant text,
       ADD COLUMN IF NOT EXISTS settings jsonb, ADD COLUMN IF NOT EXISTS deal jsonb,
+      ADD COLUMN IF NOT EXISTS stop_letters text[] NOT NULL DEFAULT '{}',
       ADD COLUMN IF NOT EXISTS chat jsonb NOT NULL DEFAULT '[]', ADD COLUMN IF NOT EXISTS chat_seq integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS chat_result text;
     CREATE TABLE IF NOT EXISTS app_jogos.words (word text PRIMARY KEY);
@@ -95,7 +97,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
           await db.query('DELETE FROM app_jogos.players WHERE code=$1',[code])
           await db.query(`INSERT INTO app_jogos.matches(code) VALUES($1)
             ON CONFLICT (code) DO UPDATE SET game=NULL, variant=NULL, started=false, round=NULL, settings=NULL, deal=NULL,
-              chat='[]',chat_seq=0,chat_result=NULL`,[code])
+              chat='[]',chat_seq=0,chat_result=NULL,stop_letters='{}'`,[code])
         } else {
           const match = await db.query('SELECT started FROM app_jogos.matches WHERE code=$1',[code])
           if (match.rows[0]?.started) throw new Invalid('A partida já começou.')
@@ -144,7 +146,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
     }finally{db.release()}
   }
 
-  async function control(member:Member, action:Command|'play'|'kick'|'transfer'|'configure', game:unknown, input:Move & {target?:string;variant?:string;settings:StopSettings|DealSettings}) {
+  async function control(member:Member, action:Command|'play'|'kick'|'transfer'|'configure'|'recommend', game:unknown, input:Move & {target?:string;variant?:string;settings:StopSettings|DealSettings}) {
     const db = await pool.connect()
     const {code,token} = member
     try {
@@ -154,8 +156,20 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
         WHERE code=$1 AND ${active} ORDER BY ${order} FOR UPDATE`,[code])
       const leader = rows[0]?.token===token
       if (!rows.some(p=>p.token===token)) throw new Invalid(missing)
-      const result = await db.query<State>('SELECT game,variant,started,round,settings,deal FROM app_jogos.matches WHERE code=$1 FOR UPDATE',[code])
+      const result = await db.query<State>('SELECT game,variant,started,round,settings,deal,stop_letters FROM app_jogos.matches WHERE code=$1 FOR UPDATE',[code])
       const state:State = result.rows[0] ?? {game:null,started:false,round:null}
+      if(action==='recommend'){
+        if(state.started) throw new Invalid('A partida já começou.')
+        const variant=input?.variant
+        if(game!==undefined){
+          const choice=changeMatch(state,'select',game,rows.length,catalog,variant)
+          if(typeof choice==='string') throw new Invalid(choice)
+        }
+        await db.query('UPDATE app_jogos.players SET recommendation=$1 WHERE token=$2',
+          [game===undefined?null:{game,variant:variant??undefined},token])
+        await db.query('COMMIT')
+        return
+      }
       if(action==='configure') {
         if(!leader) throw new Invalid('Só o líder pode configurar a partida.')
         if(!state.started && state.game==='ultima'){
@@ -199,7 +213,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
         } else if (isStop(round)) {
           if(!leader || input.action!=='again' || phaseAt(round,Date.now()).phase!=='final')
             throw new Invalid('Aguarde o placar final.')
-          round=drawStop(rows,state.settings??defaultStop,round.letter)
+          round=drawStop(rows,state.settings??defaultStop,round.usedLetters??[round.letter])
         } else if (isAlphabet(round)) {
           const now=Date.now()
           if (!leader || input.action!=='again' || now<round.ends || reviewAt(round,now)) throw new Invalid('Aguarde o fim da rodada.')
@@ -219,15 +233,17 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
         const changed = changeMatch(state,action,game,rows.length,catalog,input?.variant)
         if (typeof changed==='string') throw new Invalid(changed)
         next=changed
-        round=!next.started ? null : next.game==='ultima'?deal(rows,state.deal??defaults):next.game==='stop'?drawStop(rows,state.settings??defaultStop):
+        round=!next.started ? null : next.game==='ultima'?deal(rows,state.deal??defaults):next.game==='stop'?drawStop(rows,state.settings??defaultStop,state.stop_letters):
           next.game==='alfabeto' ? drawAlphabet(rows,next.variant) :
-          next.game==='impostor' ? await draw(db,rows) : null
+          next.game==='impostor' ? await draw(db,rows,undefined,next.variant) : null
       }
       await db.query(`INSERT INTO app_jogos.matches(code,game,started,round,variant) VALUES($1,$2,$3,$4,$5)
         ON CONFLICT (code) DO UPDATE SET game=excluded.game, started=excluded.started, round=excluded.round, variant=excluded.variant`,[code,next.game,next.started,round,next.variant])
+      if(action==='finish') await db.query('UPDATE app_jogos.players SET recommendation=NULL WHERE code=$1 AND recommendation IS NOT NULL',[code])
       if(round && round.id!==state.round?.id){
+        if(isStop(round)) await db.query('UPDATE app_jogos.matches SET stop_letters=$2 WHERE code=$1',[code,round.usedLetters])
         const name=catalog.find(g=>g.id===next.game)?.name??next.game
-        await appendChat(db,code,{event:'start',text:'Começou a partida de '+name})
+        await appendChat(db,code,{event:'start',text:'Começou a partida de '+name+(next.variant==='pairs'?' · Duplas':'')})
       }
       await db.query('COMMIT')
     } catch (error) {
@@ -306,7 +322,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
       const expired=await pool.query<Member>(`SELECT code,token FROM app_jogos.players
         WHERE code=ANY($1::char(6)[]) AND NOT removed AND NOT ${present}`,[codes])
       for(const member of expired.rows) await chatAction(member,'expire')
-      const { rows } = await pool.query<Player & State & {chat_result:string|null;chat_seq:number}>(`SELECT code,id,token,name,color,removed,game,variant,round,settings,deal,chat_result,chat_seq,coalesce(started,false) AS started
+      const { rows } = await pool.query<Player & State & {chat_result:string|null;chat_seq:number}>(`SELECT code,id,token,name,color,removed,recommendation,game,variant,round,settings,deal,chat_result,chat_seq,coalesce(started,false) AS started
         FROM app_jogos.players LEFT JOIN app_jogos.matches USING(code)
         WHERE (code=ANY($1::char(6)[]) AND ${active}) OR (removed AND token=ANY($2::uuid[]))
         ORDER BY ${order}`, [codes,list.map(p=>p.token)])
@@ -318,6 +334,17 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
       for(const code of codes){
         const state=rows.find(p=>p.code===code && !p.removed)
         if(!state?.round || state.chat_result===state.round.id) continue
+        const r=state.round
+        if(!('kind' in r) && r.pairs && r.deadline && Date.now()>=r.deadline){
+          const tokens=rows.filter(p=>p.code===code&&!p.removed).map(p=>p.token)
+          if(!interrupted(r,tokens)){
+            const next=structuredClone(r)
+            expirePairs(next)
+            // Só avança se nenhuma outra instância mudou a rodada ou recebeu um voto.
+            const updated=await pool.query('UPDATE app_jogos.matches SET round=$1 WHERE code=$2 AND round=$3::jsonb',[next,code,r])
+            if(updated.rowCount) for(const p of rows) if(p.code===code) p.round=next
+          }
+        }
         const text=outcome(state.round,Date.now())
         if(text){
           await appendChat(pool,code,{event:'result',text},state.round.id)
@@ -335,7 +362,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
           socket.emit('room:expired',rows.some(p=>p.token===member.token && p.removed)?'removed':'expired')
           continue
         }
-        const roster = players.map(({id,name,color,token},i)=>({id,name,color,me:token===member.token,leader:i===0}))
+        const roster = players.map(({id,name,color,token,recommendation},i)=>({id,name,color,me:token===member.token,leader:i===0,recommendation:recommendation??undefined}))
         const chat=chats?.rows.find(c=>c.code===member.code)
         if(chat && socket.data.chatSeq!==chat.chat_seq){
           socket.data.chatSeq=chat.chat_seq
@@ -344,7 +371,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
         const {game,variant,started,round} = players[0]
         const board=isAlphabet(round)?round:null
         const stop=isStop(round)?round:null
-        const config=game==='stop'?players[0].settings??defaultStop:undefined
+        const config=game==='stop'?settings(players[0].settings??defaultStop):undefined
         if(isCards(round) && !checked.has(member.code)){
           if(!await tick(pool,member.code,round,new Set(roster.map(p=>p.id)))) continue
           checked.set(member.code,round)
@@ -482,7 +509,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
           await setup()
           ack(await sharedPhone(pool,data))
           return
-        } else if (['select','start','finish','play','kick','transfer','configure'].includes(action)) {
+        } else if (['select','start','finish','play','kick','transfer','configure','recommend'].includes(action)) {
           if (!current) throw new Invalid(missing)
           const config=await control(current,action,data?.game,data)
           ack(config?{settings:config}:{})

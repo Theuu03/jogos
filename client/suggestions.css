@@ -1,0 +1,32 @@
+.suggestButtons { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.suggestButtons button,.suggestions button {
+  width:100%; height:auto; min-height:42px; padding:8px 6px; border:2px solid;
+  border-radius:14px; font-size:15px; font-weight:800; gap:5px; box-shadow:0 3px var(--ink)
+}
+.suggestButtons button:first-child { background:var(--yellow) }
+.suggestButtons button:last-child { background:var(--lilac) }
+.suggestButtons b { min-width:23px; background:var(--paper); border:2px solid; border-radius:20px; padding:1px 4px; font-size:13px }
+.suggestions {
+  width:min(480px,94vw); height:min(740px,90dvh); max-height:94dvh;
+  padding:16px; border-radius:24px; overflow:hidden; text-align:left
+}
+.suggestions[open] { display:flex; flex-direction:column; gap:12px }
+.suggestTitle,.suggestList h3 { display:flex; justify-content:space-between; align-items:center; gap:8px }
+.suggestTitle button { width:38px; min-height:36px; padding:0; font-size:23px }
+.suggestions .suggestButtons button[aria-pressed=false] { background:var(--paper); box-shadow:none }
+.suggestList { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 6px 12px 1px }
+.suggestList section {
+  display:grid; grid-template-columns:100%; gap:10px; margin-top:14px; background:#efe9ff;
+  border:2px solid; border-radius:18px 14px; box-shadow:2px 3px; padding:14px
+}
+.suggestList h3 { margin:0; font-size:21px }
+.suggestList h3 small { background:var(--paper); border:2px solid; border-radius:18px; padding:4px 7px; font-size:12px }
+.suggestList p { margin:0; line-height:1.35; font-size:15px }
+.suggestList select { min-width:0; font:inherit; color:inherit; border:2px solid; background:white; border-radius:12px; padding:9px }
+.suggestions .suggestAction { background:var(--mint) }
+.suggestions .withdraw { background:transparent; text-decoration:underline; border:none; box-shadow:none; min-height:34px }
+.suggestGroup { display:grid; gap:8px; border-top:2px dashed #21193644; padding-top:10px }
+.suggestGroup>div { display:flex; flex-wrap:wrap; gap:5px }
+.suggestGroup span { display:flex; align-items:center; gap:5px; font-size:14px; max-width:100%; overflow-wrap:anywhere }
+.suggestGroup .avatar { flex:none; width:26px; border-width:2px; box-shadow:none }
+@media(max-width:380px){ .suggestButtons button { font-size:13px } }

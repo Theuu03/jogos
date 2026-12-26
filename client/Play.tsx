@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import type {Socket} from 'socket.io-client'
 import { GamePicker } from './GamePicker.js'
+import {GameSuggestions} from './GameSuggestions.js'
+import type {Recommendation} from '../games.js'
 import {RoomChat} from './RoomChat.js'
 import {sound,feedback} from './Sound.js'
 import {MatchControls} from './MatchControls.js'
@@ -17,7 +19,7 @@ import { Avatar, contrast } from './Avatar.js'
 import { Impostor } from './Impostor.js'
 import type { RoundView } from '../impostor.js'
 
-type Profile = { name:string; color:string; me?:boolean; leader?:boolean; id?:string }
+type Profile = { name:string; color:string; me?:boolean; leader?:boolean; id?:string; recommendation?:Recommendation }
 type Management = 'kick'|'transfer'
 type Manage = (action:Management,id:string)=>Promise<void>
 type Room = { token:string; code:string }
@@ -168,7 +170,7 @@ export function Play({socket}:{socket:Socket}) {
     save('phone',null)
     setPhone(null)
     setRound(null)
-    setLocalMatch({game:'impostor',started:false})
+    setLocalMatch({game:'impostor',started:false,variant:round?.pairs?'pairs':'default'})
     report('')
   }
   async function request(action:string, game?:string, move?:string,value?:unknown) {
@@ -178,7 +180,7 @@ export function Play({socket}:{socket:Socket}) {
     try {
       const data = action==='resume' ? room : action==='phone' || action==='play'
         ? {action:move,value,key:phone,id:cards?.id ?? stop?.id ?? board?.id ?? round?.id,turn:round?.turn,poll:cards?.rev??round?.poll,
-           people:action==='phone' && move==='start'?[me,...local]:undefined}
+           variant:action==='phone'?localMatch.variant:undefined,people:action==='phone' && move==='start'?[me,...local]:undefined}
         : action==='configure'?{settings:value}:action==='kick'||action==='transfer' ? {target:value} : {name:me.name,color:me.color,code,game,variant:move}
       const result = await socket.timeout(10000).emitWithAck('room',action,data)
       if (result.error) {
@@ -271,7 +273,7 @@ export function Play({socket}:{socket:Socket}) {
     command={action=>action==='again'?request('play',undefined,'again'):request(action)}/>
   if (phone || (page==='room' && round)) return <div className="panel">
     {!connected ? <p>Reconectando…</p> : round ?
-      <Impostor key={[round.id,round.phase,round.turn,round.poll].join('-')} round={round}
+      <Impostor offset={offset} key={[round.id,round.phase,round.turn,round.poll].join('-')} round={round}
         leader={!!phone || !!leader?.me} busy={busy}
         act={(move,value)=>{
           if (!phone && move==='finish') void request('finish')
@@ -301,8 +303,8 @@ export function Play({socket}:{socket:Socket}) {
         <button className="choice">+ Adicionar jogador</button>
       </form>
       </>}
-      <GamePicker local match={localMatch} busy={busy} count={1+local.length} send={(action,id)=>{
-        const next = changeMatch(localMatch,action,id,local.length+1)
+      <GamePicker local match={localMatch} busy={busy} count={1+local.length} send={(action,id,variant)=>{
+        const next = changeMatch(localMatch,action,id,local.length+1,undefined,variant)
         if (typeof next==='string') return report(next)
         report('')
         if (next.started) void request('phone',undefined,'start')
@@ -334,6 +336,8 @@ export function Play({socket}:{socket:Socket}) {
       <div className="code">{room.code}</div>
       {inviteCode() && inviteCode()!==room.code && <p>Você está em outra sala. Saia dela para abrir o convite da sala {inviteCode()}.</p>}
       {!match.started && <Invite code={room.code} socket={socket}/>}
+      {connected && leader && !playing && <GameSuggestions players={players} match={match}
+        busy={busy} error={error} send={request}/>}
       {!connected ? <p>Reconectando…</p> : !players.length ? <p>Carregando jogadores…</p> :
         <Players players={players} busy={busy} manage={leader?.me && !match.started ?
           (action,id)=>request(action,undefined,undefined,id) : undefined}/>}

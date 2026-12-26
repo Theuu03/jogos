@@ -22,7 +22,7 @@ export function approved(r:Alphabet,e:Entry) {
 }
 
 export function reviewAt(r:Alphabet,now:number) {
-  const entries=Object.values(r.entries).sort((a,b)=>r.letter?a.seq-b.seq:initial(a.word).charCodeAt(0)-initial(b.word).charCodeAt(0))
+  const entries=Object.values(r.entries).sort((a,b)=>a.seq-b.seq)
   let start=r.ends
   for(const [index,entry] of entries.entries()){
     const vote=r.reviews?.[entry.id]

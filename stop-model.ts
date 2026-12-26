@@ -1,6 +1,6 @@
 import { initial, letters, normalize, type Contestant } from './alphabet-model.js'
 
-export const defaults = ['Nome','CEP (cidade, estado, país)','Comida','Objeto','MSE']
+export const defaults = ['Nome','CEP (cidade, estado, país)','Comida','Objeto','MSE','Animal','Cor']
 export const categoryLabel=(name:string)=>name==='MSE'?'MSE (minha sogra é…)':name==='CEP'?'CEP (cidade, estado, país)':name
 export type StopSettings = { categories:string[]; enabled:string[]; letters:string[]; duration:number; minimum:number }
 export const defaultStop:StopSettings={categories:defaults,enabled:defaults,

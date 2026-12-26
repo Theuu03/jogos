@@ -4,6 +4,52 @@ import { io } from 'socket.io-client'
 import { once } from 'node:events'
 
 const url = process.env.TEST_URL || 'http://127.0.0.1:3000'
+test('Sugestões no lobby por pessoa e versão, com seleção reservada ao líder',{timeout:40000},async t=>{
+  async function connect(origin=url){
+    const s=io(origin,{path:'/api/socket-io',addTrailingSlash:false,transports:['websocket'],forceNew:true})
+    t.after(()=>s.close())
+    s.on('room:players',players=>s.players=players)
+    s.on('room:match',match=>s.match=match)
+    s.room=(action,data)=>s.timeout(7000).emitWithAck('room',action,data)
+    await once(s,'connect')
+    return s
+  }
+  const a=await connect(),b=await connect(process.env.SECOND_URL||url)
+  const profile={name:'Ana',color:'#ffaa22'}
+  const {code}=await a.room('create',profile)
+  await b.room('join',{...profile,name:'Bia',code})
+  async function both(valid){
+    for(let i=0;i<100;i++){
+      if([a,b].every(s=>s.players?.length===2&&valid(s))) return
+      await new Promise(resolve=>setTimeout(resolve,80))
+    }
+    assert.fail(String(valid))
+  }
+  const game='alfabeto',variant='theme-letter'
+  assert.ok((await b.room('recommend',{game:'outro'})).error)
+  assert.ok((await b.room('recommend',{game,variant:'inexistente'})).error)
+  assert.deepEqual(await a.room('recommend',{game,variant:'theme'}),{})
+  assert.deepEqual(await b.room('recommend',{game,variant}),{})
+  await both(s=>s.players[0].recommendation?.variant==='theme'&&s.players[1].recommendation?.variant===variant)
+  assert.deepEqual(await a.room('recommend',{game}),{})
+  await both(s=>s.players[0].recommendation?.game===game&&!s.players[0].recommendation.variant)
+  assert.ok((await b.room('select',{game,variant})).error)
+  assert.deepEqual(await a.room('select',{game,variant}),{})
+  await both(s=>s.match?.variant===variant&&!s.match.started)
+  await b.room('recommend',{})
+  await both(s=>!s.players[1].recommendation)
+  assert.deepEqual(await b.room('recommend',{game,variant}),{})
+  assert.deepEqual(await a.room('start',{game}),{})
+  await both(s=>s.match.started)
+  assert.ok((await b.room('recommend',{game})).error)
+  assert.deepEqual(await a.room('finish'),{})
+  await both(s=>!s.match.started && !s.players.some(p=>p.recommendation))
+  assert.deepEqual(await a.room('recommend',{game}),{})
+  assert.deepEqual(await b.room('recommend',{game,variant}),{})
+  await both(s=>s.players.every(p=>p.recommendation?.game===game))
+  await b.room('leave')
+  await a.room('leave')
+})
 test('Fechamento da aba permite recarga rápida e libera a vaga sem retorno',{timeout:35000},async t=>{
   async function connect(){
     const s=io(url,{path:'/api/socket-io',addTrailingSlash:false,transports:['websocket'],forceNew:true})

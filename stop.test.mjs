@@ -35,7 +35,7 @@ test('Stop online: configuração, privacidade, unanimidade, votos e placar',{ti
   assert.deepEqual(await a.room('select',{game:'stop'}),{})
   await all(s=>s.match?.settings)
   const defaults=a.match.settings
-  assert.equal(defaults.categories.length,5)
+  assert.equal(defaults.categories.length,7)
   const settings={...defaults,categories:[...defaults.categories,'Personalizada'],enabled:['Personalizada'],letters:['A']}
   assert.ok((await b.room('configure',{settings})).error)
   assert.ok((await a.room('configure',{settings:{...settings,letters:[]}})).error)
@@ -87,6 +87,12 @@ test('Stop online: configuração, privacidade, unanimidade, votos e placar',{ti
     assert.equal(results.length,1)
     assert.match(results[0].text,/Stop.*Empate.*Ana.*Bia/)
   }
+  await a.room('finish')
+  await all(s=>s.r===null)
+  const expanded={...settings,letters:['A','B']}
+  assert.deepEqual((await a.room('configure',{settings:expanded})).settings,expanded)
+  assert.deepEqual(await a.room('start',{game:'stop'}),{})
+  await all(s=>s.r?.letter==='B')
   await a.room('finish')
   await all(s=>s.r===null)
   for(const s of clients) await s.room('leave')

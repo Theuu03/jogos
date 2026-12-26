@@ -18,6 +18,7 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
   const [open,setOpen] = useState(false)
   const selected = games.find(g=>g.id===match.game)
   const current = selected?.variants?.find(v=>v.id===match.variant) ?? selected?.variants?.[0]
+  const evenPairs=current?.id==='pairs' && count%2===0
   const waiting = leader !== undefined
   const missing = selected ? selected.minPlayers-count : 0
   const deal=match.deal??defaults
@@ -79,7 +80,8 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
     </div>}
     {!open && options}
     {missing>0 && <p>{missing===1?'Falta 1 jogador':'Faltam '+missing+' jogadores'}.</p>}
-    <button className="choice mint" disabled={!selected || missing>0 || busy}
+    {evenPairs && <p>Duplas precisa de um número ímpar de jogadores.</p>}
+    <button className="choice mint" disabled={evenPairs || !selected || missing>0 || busy}
       onClick={()=>send('start',selected?.id)}>Iniciar partida ▶</button>
   </section>
 }

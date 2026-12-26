@@ -37,6 +37,16 @@ O teste rooms.test.mjs cria duas salas temporárias. Para testar a comunicação
 
 Selecione Impostor com pelo menos três jogadores. Os dois modos precisam de conexão com o servidor. A primeira operação inicializa app_jogos.words, app_jogos.matches e app_jogos.shared_phone. Se a tabela de palavras estiver vazia, ela recebe a lista de words.ts. Para adicionar novas palavras, insira linhas na coluna word.
 
+### Duplas
+
+Disponível nos dois modos para grupos ímpares a partir de três pessoas. Cada dupla recebe uma palavra exclusiva, sem conhecer o parceiro. O impostor não recebe palavra. Depois das pistas, todos votam no suspeito. Se houver empate, só os empatados disputam uma segunda votação. Se o mais votado for inocente ou o empate persistir, o impostor vence. Não há palpite de palavra.
+
+Todos escolhem uma dupla em segredo antes da revelação. O impostor simula essa escolha para não se identificar. Cada jogador ganha um ponto se identificar o impostor em pelo menos uma votação e outro se reconhecer sua dupla. A vitória do impostor aparece separada dos pontos.
+
+No celular compartilhado, passem o aparelho a cada voto, sem limite de tempo. Online, as cartas ficam disponíveis por 45 segundos, as pistas por 15 segundos por jogador (mínimo de 60 segundos) e cada votação por 30 segundos. Votos ausentes são abstenções. O líder pode antecipar a votação depois das cartas.
+
+### Padrão
+
 - Em um celular, cada pessoa confirma seu nome para ver a carta e a oculta antes de passar o aparelho. A discussão acontece fora da tela. O grupo confirma a revelação e entrega o celular ao impostor. A chave da partida fica na sessão da aba e expira após 24 horas de inatividade.
 - Em vários celulares, o criador lidera a sala. No lobby, o líder pode usar os três pontos ao lado de um participante para removê-lo ou transferir a liderança. Ambas as ações pedem confirmação. Quem foi removido pode voltar usando o código da sala. Quando o líder sai, o jogador ativo mais antigo assume. Ninguém entra no meio da partida. Os votos são individuais e não é possível votar em si. Após todos votarem, o líder divulga as contagens. Empates não eliminam ninguém. Se um inocente for escolhido, continuar o elimina das próximas votações. Um líder eliminado ainda pode conduzir as etapas.
 - O impostor envia o palpite e libera o resultado para todos. A comparação ignora maiúsculas e acentos. A revanche sorteia o papel novamente e evita repetir a palavra anterior quando há alternativas.
@@ -65,7 +75,7 @@ Use `npm run test:ultima` para validar as regras e `node --test ultima.test.mjs`
 
 ## Alfabeto
 
-Disponível apenas com cada jogador no próprio celular. O líder escolhe entre duas versões para pelo menos dois jogadores. O Impostor continua com a versão Padrão.
+Disponível apenas com cada jogador no próprio celular. O líder escolhe entre duas versões para pelo menos dois jogadores.
 
 - **Só tema** usa um quadro de A a Z. A primeira resposta registrada em cada inicial ganha o espaço.
 - **Tema e letra** aceita palavras distintas com a inicial sorteada. O sorteio usa A, B, C, F, M, P, R, S e T para favorecer várias respostas por tema.
@@ -78,7 +88,7 @@ O servidor reserva a resposta com uma operação condicional no PostgreSQL. Os c
 
 ## Stop
 
-Cada pessoa usa o próprio celular. Com pelo menos duas pessoas, o líder configura as categorias e letras no lobby. As opções ficam salvas na sala para as próximas partidas. O servidor sorteia uma letra ativa e evita repetir a anterior quando há outra opção.
+Cada pessoa usa o próprio celular. Com pelo menos duas pessoas, o líder configura as categorias e letras no lobby. As opções ficam salvas na sala para as próximas partidas. Cada letra ativa sai uma vez por ciclo na sala. Ao reiniciar o ciclo, a última letra não se repete de imediato se houver outra opção.
 
 Q, W, Y, K, Z e X começam desativadas. Depois da apresentação da letra, cada jogador tem 90 segundos para preencher a ficha. O servidor guarda os rascunhos separadamente e mantém as respostas privadas. Após 10 segundos, quem preencheu todos os campos com a inicial sorteada e pelo menos duas letras por resposta pode pedir Stop. Também é possível votar para encerrar sem preencher tudo. O líder pode ajustar os dois tempos no lobby. A rodada termina com Stop, unanimidade ou tempo esgotado.
 

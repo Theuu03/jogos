@@ -6,6 +6,7 @@ import {countdownMs} from './games.js'
 import { canVote, complete, defaults, defaultStop, introMs, revealMs, equivalent, type Group, type Score, type StopSettings, type StopAction, type StopView } from './stop-model.js'
 
 export type StopRound = {
+  usedLetters:string[]
   kind:'stop'; id:string; players:Contestant[]; categories:string[]; letter:string; starts:number
   closed?:number;reason?:string;requests:string[]; drafts:Record<string,string[]>
   voteEnds?:Record<number,number>
@@ -15,13 +16,18 @@ export type StopRound = {
 export function settings(data:StopSettings):StopSettings {
   if(!data || !Array.isArray(data.categories) || !Array.isArray(data.enabled) || !Array.isArray(data.letters))
     throw new Invalid('Configuração inválida.')
-  const categories=data.categories.map(c=>{
+  const submitted=data.categories.map(c=>{
     if(typeof c!=='string'||!c.trim()||c.length>40) throw new Invalid('Confira o nome da categoria.')
     return c.trim()
   })
-  if(!defaults.every((c,i)=>categories[i]===c) || new Set(categories.map(equivalent)).size!==categories.length)
+  if(!defaults.slice(0,5).every((c,i)=>submitted[i]===c) || new Set(submitted.map(equivalent)).size!==submitted.length)
     throw new Invalid('Há categorias repetidas ou ausentes.')
-  const enabled=categories.filter(c=>data.enabled.includes(c))
+  // Salas antigas podem ter cadastrado Animal ou Cor como categorias próprias.
+  const categories=[...defaults,...submitted.filter(c=>!defaults.some(d=>equivalent(d)===equivalent(c)))]
+  const enabled=categories.filter(c=>{
+    const original=submitted.find(s=>equivalent(s)===equivalent(c))
+    return original===undefined || data.enabled.includes(original)
+  })
   const allowed=letters.filter(l=>data.letters.includes(l))
   if(!enabled.length || !allowed.length) throw new Invalid('Mantenha pelo menos uma letra e uma categoria.')
   const {duration=defaultStop.duration,minimum=defaultStop.minimum}=data
@@ -30,12 +36,14 @@ export function settings(data:StopSettings):StopSettings {
   return {categories,enabled,letters:allowed,duration,minimum}
 }
 
-export function drawStop(roster:Contestant[],config:StopSettings,previous?:string):StopRound {
+export function drawStop(roster:Contestant[],config:StopSettings,used:string[]=[]):StopRound {
   if(roster.length<2) throw new Invalid('O Stop precisa de pelo menos duas pessoas.')
   const opts=settings(config)
-  const pool=opts.letters.filter(l=>l!==previous || opts.letters.length===1)
+  const remaining=opts.letters.filter(l=>!used.includes(l))
+  const pool=remaining.length?remaining:opts.letters.filter(l=>l!==used.at(-1)||opts.letters.length===1)
+  const letter=pool[randomInt(pool.length)]
   const starts=Date.now()+countdownMs+introMs
-  return {kind:'stop',id:randomUUID(),letter:pool[randomInt(pool.length)],starts,
+  return {kind:'stop',id:randomUUID(),letter,usedLetters:remaining.length?[...used,letter]:[letter],starts,
     ends:starts+opts.duration*1000,unlocks:starts+opts.minimum*1000,
     categories:opts.enabled,players:roster.map(({id,name,color})=>({id,name,color})),
     requests:[],drafts:{},ballots:{},revision:0,sealed:[]}
