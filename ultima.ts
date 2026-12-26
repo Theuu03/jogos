@@ -1,6 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto'
 import type pg from 'pg'
 import {Invalid} from './impostor.js'
+import {countdownMs} from './games.js'
 import {turnMs,cueMs,sceneMs,identicalCommon,type Special} from './ultima-model.js'
 import type {Contestant} from './alphabet-model.js'
 import {colors,maxHand,maxTotal,specials,copies,defaults,type DealSettings,type Face,type Played,type Color,type Table,type TableView} from './ultima-model.js'
@@ -50,15 +51,17 @@ export function deal(players:Contestant[],config=defaults,now=Date.now()):Cards 
     mix(stock)
   }
   if(!stock.length) throw new Invalid('Deixe pelo menos uma carta no monte de compra.')
+  const countdownUntil=now+countdownMs
+  const readyAt=countdownUntil+cueMs
   return {kind:'ultima',id:randomUUID(),players:players.map(({id,name,color})=>({id,name,color})),
     hands,stock,pile:[discard(top)],rev:0,turn:randomInt(players.length),phase:'turn',bought:false,
-    cut:config.cut??false,readyAt:now+cueMs,deadline:now+cueMs+turnMs,winners:[],left:[],debt:0,picker:-1,direction:1,links:[]}
+    cut:config.cut??false,countdownUntil,readyAt,deadline:readyAt+turnMs,winners:[],left:[],debt:0,picker:-1,direction:1,links:[]}
 }
 export function tableView(r:Cards,id:string):TableView {
   const me=r.players.findIndex(p=>p.id===id)
   const {rev,phase,turn,deadline,debt,picker,suit,winners,left,notice,last}=r
   return {id:r.id,rev,phase,turn,deadline,debt,picker,suit,winners,left,notice,last,me,cut:r.cut,readyAt:r.readyAt,scene:r.scene,
-    direction:r.direction??1,links:r.links??[],
+    direction:r.direction??1,links:r.links??[],countdownUntil:r.countdownUntil,
     history:(r.history??[]).map(({actor,id})=>({actor,card:deck[id]})),
     players:r.players.map((p,i)=>({...p,count:r.hands[i].length})),
     hand:(r.hands[me]??[]).map(i=>deck[i]),remaining:r.stock.length,capacity:deck.length,
@@ -90,7 +93,7 @@ function present(r:Cards,now:number,title:string,text:string,effect?:Special,col
   r.scene={title,text,effect,color,until:now+sceneMs}
 }
 function schedule(r:Cards,now:number){
-  const after=Math.max(now,r.scene?.until??0)
+  const after=Math.max(now,r.scene?.until??0,r.countdownUntil??0)
   r.readyAt=after+(r.phase==='turn'?cueMs:0)
   if(r.deadline) r.deadline+=r.readyAt-now
 }

@@ -38,7 +38,7 @@ export async function sharedPhone(pool:Pool,data:Request) {
       await db.query('UPDATE app_jogos.shared_phone SET state=$2,updated=now() WHERE id=$1',[key,round])
     }
     await db.query('COMMIT')
-    return {key,round:view(round,-1,true)}
+    return {key,round:view(round,-1,true),serverTime:Date.now()}
   } catch (error) {
     await db.query('ROLLBACK')
     throw error

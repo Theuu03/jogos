@@ -20,7 +20,7 @@ export function identicalCommon(card:Face,top:Face){
 export const maxHand=(players:number)=>Math.floor(79/Math.max(2,players))
 export const maxTotal=(players:number)=>Math.floor((80+specialCount-2)/Math.max(2,players))
 export type Table={
-  cut?:boolean; readyAt?:number; scene?:Scene
+  cut?:boolean; readyAt?:number; countdownUntil?:number; scene?:Scene
   links:[number,number][]; direction:1|-1
   id:string; rev:number; phase:'turn'|'color'|'target'|'link'|'choice'|'final'
   turn:number; deadline:number; debt:number; picker:number; suit?:Color

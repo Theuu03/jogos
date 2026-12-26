@@ -21,6 +21,7 @@ test('Stop online: configuração, privacidade, unanimidade, votos e placar',{ti
     t.after(()=>s.close())
     s.on('room:match',m=>{s.match=m})
     s.on('stop:view',r=>{s.r=r})
+    s.on('room:chat',data=>s.chat=data.messages)
     s.room=(action,data={})=>s.timeout(8000).emitWithAck('room',action,data)
     s.act=(action,answers,votes)=>s.timeout(8000).emitWithAck('stop:move',{action,id:s.r.id,answers,votes,index:s.r.index})
     await once(s,'connect')
@@ -80,6 +81,12 @@ test('Stop online: configuração, privacidade, unanimidade, votos e placar',{ti
   const id=a.r.id
   assert.deepEqual(await a.room('play',{action:'again',id}),{})
   await all(s=>s.r.id!==id && s.r.letter==='A')
+  await all(s=>s.chat?.filter(m=>m.event==='start').length===2)
+  for(const s of clients){
+    const results=s.chat.filter(m=>m.event==='result')
+    assert.equal(results.length,1)
+    assert.match(results[0].text,/Stop.*Empate.*Ana.*Bia/)
+  }
   await a.room('finish')
   await all(s=>s.r===null)
   for(const s of clients) await s.room('leave')

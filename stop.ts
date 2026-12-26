@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import { letters, type Contestant } from './alphabet-model.js'
 import { Invalid } from './impostor.js'
+import {countdownMs} from './games.js'
 import { canVote, complete, defaults, defaultStop, introMs, revealMs, equivalent, type Group, type Score, type StopSettings, type StopAction, type StopView } from './stop-model.js'
 
 export type StopRound = {
@@ -33,7 +34,7 @@ export function drawStop(roster:Contestant[],config:StopSettings,previous?:strin
   if(roster.length<2) throw new Invalid('O Stop precisa de pelo menos duas pessoas.')
   const opts=settings(config)
   const pool=opts.letters.filter(l=>l!==previous || opts.letters.length===1)
-  const starts=Date.now()+introMs
+  const starts=Date.now()+countdownMs+introMs
   return {kind:'stop',id:randomUUID(),letter:pool[randomInt(pool.length)],starts,
     ends:starts+opts.duration*1000,unlocks:starts+opts.minimum*1000,
     categories:opts.enabled,players:roster.map(({id,name,color})=>({id,name,color})),
@@ -88,7 +89,7 @@ export function stopView(r:StopRound,id:string,now:number):StopView {
   const {phase,index}=timing
   const votes=r.ballots[index]??{}
   const v:StopView={id:r.id,letter:now<r.starts-revealMs?'':r.letter,players:r.players,categories:r.categories,starts:r.starts,
-    ends:endTime(r),unlocks:unlockTime(r),...timing,reason:phase==='write'||phase==='intro'?'':r.reason??'Tempo esgotado!',
+    countdownUntil:r.starts-introMs,ends:endTime(r),unlocks:unlockTime(r),...timing,reason:phase==='write'||phase==='intro'?'':r.reason??'Tempo esgotado!',
     closeVotes:r.requests.length,requested:r.requests.includes(id),confirmed:Object.keys(votes).length,voted:!!votes[id]}
   if(phase==='write') v.own=r.drafts[id]
   if(phase==='vote'||phase==='points') v.groups=groups(r,index,phase==='points')

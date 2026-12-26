@@ -66,6 +66,9 @@ test('A cena e o aviso de vez preservam os prazos e bloqueiam ações antecipada
   const r=fixture([[100,1],[2],[3]])
   assert.equal(r.deadline-r.readyAt,25000)
   const now=r.readyAt
+  assert.equal(r.countdownUntil,3000)
+  assert.equal(now,r.countdownUntil+1200)
+  assert.throws(()=>cardMove(r,'Ana',true,'buy',null,r.rev,2999))
   move(r,0,'card',100)
   assert.equal(r.scene.until,now+2000)
   assert.throws(()=>cardMove(r,'Ana',true,'pick',[1],r.rev,r.readyAt-1))

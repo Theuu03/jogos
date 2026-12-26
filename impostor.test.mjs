@@ -9,6 +9,7 @@ async function connect(t,origin) {
   const s=io(origin,{path:'/api/socket-io',addTrailingSlash:false,transports:['websocket'],forceNew:true})
   t.after(()=>s.close())
   s.on('room:round',r=>{s.r=r})
+  s.on('room:chat',data=>s.chat=data.messages)
   s.on('room:match',m=>{s.match=m})
   s.on('room:players',players=>{s.players=players})
   s.request=(action,data={})=>s.timeout(10000).emitWithAck('room',action,data)
@@ -26,6 +27,7 @@ async function until(condition) {
 test('Impostor em um celular: cartas privadas, chute, resultado e revanche',{timeout:60000},async t=>{
   const s=await connect(t,url)
   let data=await s.request('phone',{action:'start',people})
+  await until(()=>Date.now()>=data.round.countdownUntil)
   const next=async(action,value)=>{
     const {key,round:{id,poll,turn}}=data
     data=await s.request('phone',{key,id,turn,poll,action,value})
@@ -55,6 +57,7 @@ test('Impostor em um celular: cartas privadas, chute, resultado e revanche',{tim
   assert.equal(result.guess,'Chute')
   assert.notEqual((await next('again')).id,result.id)
   const replay=[]
+  await until(()=>Date.now()>=data.round.countdownUntil)
   for(const person of people) {
     replay.push(await next('open'))
     await next('hide')
@@ -79,6 +82,7 @@ test('Impostor online: empate, eliminação, voto secreto, acerto e reinício',{
   }
   assert.ok(clients.every(s=>s.r.spy===undefined && !s.r.word && !JSON.stringify(s.r).includes('token')))
   assert.ok((await host.play('voteStart')).error)
+  await everyone(r=>Date.now()>=r.countdownUntil)
   await Promise.all(clients.map(s=>ok(s.play('open'))))
   await everyone(r=>r.open)
   const spy=clients.findIndex(s=>s.r.spy!==undefined)
@@ -128,9 +132,13 @@ test('Impostor online: empate, eliminação, voto secreto, acerto e reinício',{
   await ok(clients[spy].play('show'))
   await phase('result')
   assert.ok(clients.every(s=>s.r.guess===word && s.r.word===word))
+  assert.ok(clients.every(s=>!s.chat.some(m=>m.event==='result')))
+  await new Promise(resolve=>setTimeout(resolve,10000))
+  await until(()=>clients.every(s=>s.chat.some(m=>m.event==='result'&&m.text.includes(people[spy].name))))
   await ok(host.play('again'))
   await phase('cards')
   assert.ok(clients.every(s=>!s.r.open && s.r.seen===0 && !s.r.people.some(p=>p.out)))
+  await everyone(r=>Date.now()>=r.countdownUntil)
   await Promise.all(clients.map(s=>ok(s.play('open'))))
   await everyone(r=>r.open)
   assert.equal(clients.filter(s=>s.r.spy!==undefined).length,1)

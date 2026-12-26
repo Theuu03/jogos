@@ -10,6 +10,7 @@ export const introMs=2500+revealMs
 export type Score=0|5|10
 export type Group={text:string;authors:string[];points?:Score}
 export type StopView={
+  countdownUntil:number
   id:string; players:Contestant[];letter:string;categories:string[]; starts:number; ends:number
   phase:'intro'|'write'|'closed'|'vote'|'points'|'final'; index:number; deadline:number; unlocks:number
   reason:string; closeVotes:number; requested:boolean; own?:string[]

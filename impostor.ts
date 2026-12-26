@@ -1,10 +1,13 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
+import {countdownMs} from './games.js'
 
 export class Invalid extends Error {}
 export type Person = { name:string; color:string; token?:string }
 export type Phase = 'cards'|'talk'|'vote'|'verdict'|'guess'|'sealed'|'result'|'cancelled'
 export type Round = {
+  countdownUntil?:number
+  resultAt?:number
   id:string; people:Person[]; word:string; spy:number; phase:Phase
   seen:number[]; open:number[]; eliminated:number[]; poll:number; order?:number[]
   votes:Record<number,number>; suspect?:number; guess?:string
@@ -22,7 +25,7 @@ export async function draw(db:PoolClient,people:Person[],previous?:Round):Promis
   return {
     id:randomUUID(),people:people.map(({name,color,token})=>({name,color,token})),
     word:rows[0].word, spy:candidates[randomInt(candidates.length)], phase:'cards',
-    seen:[],open:[],eliminated:[],poll:0,votes:{}
+    countdownUntil:Date.now()+countdownMs,seen:[],open:[],eliminated:[],poll:0,votes:{}
   }
 }
 
@@ -51,6 +54,7 @@ export function interrupted(r:Round,tokens:string[]) {
 }
 export function move(r:Round,m:Move,actor:number,leader:boolean,local:boolean) {
   const {action,value} = m
+  if(Date.now()<(r.countdownUntil??0)) throw new Invalid('Aguarde a contagem regressiva.')
   const turn = local ? phoneTurn(r) : actor
   const alive = active(r)
   if (m.id!==r.id || m.poll!==r.poll || (local && m.turn!==turn)) throw new Invalid('Essa etapa já passou.')
@@ -115,6 +119,7 @@ export function move(r:Round,m:Move,actor:number,leader:boolean,local:boolean) {
     }
     if (r.phase==='sealed' && action==='show') {
       r.phase='result'
+      r.resultAt=Date.now()+10000
       return
     }
   }
@@ -129,7 +134,7 @@ export function view(r:Round, actor:number, local:boolean, cancelled=false) {
   const reveal = ['guess','sealed','result'].includes(phase)
   const tally = phase==='verdict' || (phase==='guess' && r.suspect===r.spy)
   return {
-    id:r.id,phase,turn,poll:r.poll,local,
+    id:r.id,phase,turn,poll:r.poll,local,countdownUntil:r.countdownUntil,
     order:phase==='talk'?r.order:undefined,
     people:r.people.map(({name,color},i)=>({name,color,out:r.eliminated.includes(i),
       votes:tally?Object.values(r.votes).filter(v=>v===i).length:undefined})),

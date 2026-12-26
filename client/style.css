@@ -127,6 +127,25 @@ div.code { background:var(--yellow); transform:rotate(-2deg); border:3px solid; 
   main:has(.picker) { padding-top:10px; gap:8px }
   .panel:has(.picker) { gap:12px }
 }
+.gameCountdown {
+  position:fixed; inset:0; z-index:10; display:grid; place-content:center; justify-items:center;
+  gap:28px; background:radial-gradient(#24154022 1.2px,transparent 1.4px) 0 0/18px 18px,var(--lilac)
+}
+.gameCountdown h2 { font-size:clamp(28px,8vw,44px); transform:rotate(-3deg); margin:0 }
+.gameCountdown b {
+  display:grid; place-items:center; width:clamp(120px,38vmin,210px); aspect-ratio:1;
+  border:5px solid; border-radius:47% 53% 45% 55%; background:var(--yellow);
+  font:1000 clamp(82px,26vmin,150px)/1 Arial,sans-serif; box-shadow:5px 7px,11px 14px var(--pink)
+}
+@media(prefers-reduced-motion:no-preference){
+  .gameCountdown b { animation:countBeat 1s ease-out both }
+  @keyframes countBeat {
+    from { scale:.55; rotate:12deg; opacity:0 }
+    22% { scale:1.1; rotate:-8deg; opacity:1 }
+    40%,78% { scale:1; rotate:-4deg; opacity:1 }
+    to { scale:.9; rotate:3deg; opacity:0 }
+  }
+}
 .impostor,.answers { display:grid; grid-template-columns:100%; gap:17px; align-items:center; overflow-wrap:anywhere }
 .impostor .badge,.chips span { display:flex; justify-self:center; align-items:center; gap:8px; border:2px solid var(--ink); border-radius:30px; padding:6px 14px; background:var(--pink) }
 .impostor .badge { transform:rotate(-3deg); box-shadow:1px 3px; font-size:18px; font-weight:900 }

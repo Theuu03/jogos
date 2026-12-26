@@ -1,0 +1,53 @@
+.chatToggle {
+  position:fixed; z-index:15; right:16px; bottom:max(22px,env(safe-area-inset-bottom));
+  width:52px; height:52px; border-radius:50%; background:var(--yellow); box-shadow:2px 4px
+}
+.chatToggle b {
+  position:absolute; right:-6px; top:-9px; min-width:25px; padding:3px;
+  border:2px solid var(--ink); background:var(--pink); border-radius:20px; font-size:13px
+}
+@media(max-width:1020px){
+  .chatToggle { right:0; bottom:57%; width:39px; height:43px; border-radius:16px 0 0 16px; border-right:0 }
+  .chatToggle b { right:12px; top:-18px }
+}
+.roomChat {
+  --chat-h:min(680px,calc(var(--chat-height,100dvh) - 24px));
+  position:fixed; inset:calc(var(--chat-top,0px) + (var(--chat-height,100dvh) - var(--chat-h))/2) 12px auto auto;
+  margin:0; width:min(406px,calc(100vw - 24px)); height:var(--chat-h); max-height:none;
+  padding:0; overflow:hidden; text-align:left; border-radius:25px 19px
+}
+.roomChat[open]{display:flex;flex-direction:column}
+.roomChat::backdrop { background:#21193660 }
+.roomChat button { flex:none; height:36px; width:36px; font-size:21px; border-width:2px; box-shadow:0 2px }
+.chatHead,.chatReply,.roomChat form { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; flex:none }
+.chatHead { background:var(--lilac); font-size:20px; border-bottom:2px solid }
+.roomChat .chatLog {
+  flex:1; position:relative; min-height:0; padding:8px 10px; overflow-y:auto; overscroll-behavior:contain;
+  background:radial-gradient(#24154019 1px,transparent 1.3px) 0 0/14px 14px,#eee8ff
+}
+.chatLine,.chatEvent { display:flex; padding:5px 1px; border-radius:12px; overflow-wrap:anywhere }
+.chatEvent { justify-content:center; text-align:center; font-size:13px }
+.chatBoundary { display:flex; align-items:center; gap:8px; color:#574375; font-size:12px; height:24px }
+.chatBoundary::before,.chatBoundary::after { content:''; flex:1; border-top:1px solid }
+.chatEvent span { padding:6px 10px; border-radius:16px; background:#ffffffc9; color:#4c4268 }
+.chatLine.mine { justify-content:flex-end }
+.chatLine article { min-width:0; max-width:86%; background:var(--paper); padding:8px 12px 4px; border:2px solid; border-radius:4px 16px 16px; box-shadow:1px 2px }
+.mine article { background:#a4f6d7; border-radius:16px 4px 16px 16px }
+.roomChat time { font:500 11px Arial,sans-serif; white-space:nowrap; color:#504661; margin-left:6px }
+.chatLine strong { font-size:14px }
+.chatLine p { margin:5px 0 0; font-size:16px; line-height:1.32; white-space:pre-wrap }
+.roomChat .replyTo,.roomChat .chatQuote,.roomChat .chatUnread {
+  background:none; height:auto; width:auto; padding:6px 0; box-shadow:none; font-size:13px; border:none
+}
+.roomChat .replyTo { margin-left:auto; color:#493668 }
+.roomChat .chatQuote,.chatReply span {
+  display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left
+}
+.roomChat .chatQuote { background:#21193612; padding:7px; margin-top:6px; border-left:4px solid; border-radius:6px }
+.roomChat .chatUnread { background:var(--yellow); border-radius:0; padding:8px }
+.chatReply { background:#fff0a6; font-size:14px; padding-block:5px }
+.roomChat small { text-align:center; padding:5px }
+.roomChat form { border-top:2px solid; margin:0; padding-bottom:14px }
+.roomChat form input { flex:1; min-width:0; font-size:16px; padding:10px; border-width:2px; box-shadow:none }
+.roomChat form button { background:var(--mint); width:43px; height:43px }
+.roomChat form button:disabled { opacity:.55 }

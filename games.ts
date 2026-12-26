@@ -4,6 +4,7 @@ type Variant = {id:string; name:string; description?:string}
 export type Game = { id: string; name: string; minPlayers: number; onlineOnly?:boolean; variants?:Variant[] }
 export type Match = { game: string | null; started: boolean; variant?:string; settings?:StopSettings; deal?:DealSettings }
 export type Command = 'select' | 'start' | 'finish'
+export const countdownMs=3000
 
 // Catálogo compartilhado pelo servidor e pelos dois modos de jogo.
 export const games: readonly Game[] = [

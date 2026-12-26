@@ -1,6 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto'
 import type pg from 'pg'
 import { Invalid } from './impostor.js'
+import {countdownMs} from './games.js'
 import {initial,normalize,letters,reviewAt,type Alphabet,type AlphabetAction,type Contestant} from './alphabet-model.js'
 
 const themes = [
@@ -15,7 +16,7 @@ export function drawAlphabet(people:Contestant[],variant?:string,previous?:Alpha
   const choices=themes.filter(t=>t!==previous?.theme)
   // Iniciais frequentes em português para permitir várias respostas em um minuto.
   const initials=Array.from('ABCFMPRST').filter(l=>l!==previous?.letter)
-  const starts=Date.now()+3000
+  const starts=Date.now()+countdownMs
   return {kind:'alfabeto',id:randomUUID(),theme:choices[randomInt(choices.length)],
     letter:variant==='theme-letter'?initials[randomInt(initials.length)]:undefined,starts,ends:starts+60000,version:0,
     players:people.map(({id,name,color})=>({id,name,color})),entries:{}}
