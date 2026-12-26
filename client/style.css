@@ -88,6 +88,19 @@ button:disabled { opacity:.6; cursor:wait; transform:none }
 .panel form { display:grid; grid-template-columns:100%; gap:14px }
 .back,.copy { background:none; border:none; box-shadow:none; justify-self:center; padding:7px 15px; text-decoration:underline; text-underline-offset:4px }
 .code { font:bold clamp(33px,9vw,52px) monospace; letter-spacing:.15em; text-indent:.15em; text-align:center; user-select:all }
+.invite { display:grid; gap:10px; margin-top:-8px; grid-template-columns:100% }
+.inviteActions { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.inviteActions button,.inviteActions a {
+  display:flex; justify-content:center; align-items:center; text-align:center; padding:9px 4px;
+  border:2px solid var(--ink); border-radius:14px; box-shadow:0 3px var(--ink);
+  font-size:clamp(13px,3.7vw,16px); color:var(--ink); text-decoration:none; min-height:43px
+}
+.inviteActions a { background:var(--mint) }
+.inviteActions button:last-child { background:#e5daff }
+.inviteActions button:last-child:nth-child(odd) { grid-column:1/-1 }
+.inviteQr { display:grid; justify-items:center; gap:6px; font-size:14px }
+.inviteQr svg { max-width:100%; height:auto; border:2px solid; border-radius:12px }
+.invite small { line-height:1.35 }
 div.code { background:var(--yellow); transform:rotate(-2deg); border:3px solid; border-radius:16px; padding:6px }
 .players { padding:12px 0; border-block:2px dashed #21193640 }
 .players h3 { margin:0 0 10px; text-align:left; font-size:16px }

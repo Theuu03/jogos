@@ -15,7 +15,8 @@ import { drawStop, phaseAt, settings, stopView, updateStop, type StopRound } fro
 
 type Member = { code: string; token: string }
 type Player = Member & { name: string; color: string; id:string; removed:boolean }
-const active = "NOT removed AND seen > now() - interval '45 seconds'"
+const present = "(seen > now() - interval '45 seconds' OR coalesce(invite_until > now(),false))"
+const active = 'NOT removed AND '+present
 const order = 'promoted DESC, joined, token'
 const missing = 'Sala não encontrada. Confira o código.'
 type State = Match & { round:Round|Alphabet|StopRound|Cards|null }
@@ -41,6 +42,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
     ALTER TABLE app_jogos.players
       ADD COLUMN IF NOT EXISTS id uuid NOT NULL DEFAULT gen_random_uuid(),
       ADD COLUMN IF NOT EXISTS promoted boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS invite_until timestamptz,
       ADD COLUMN IF NOT EXISTS removed boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS players_code ON app_jogos.players(code);
     CREATE TABLE IF NOT EXISTS app_jogos.matches (
@@ -68,7 +70,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
     await setup()
     if (action === 'resume') {
       if (typeof data.token !== 'string' || !/^[a-f0-9-]{36}$/.test(data.token)) throw new Invalid(missing)
-      const result = await pool.query(`UPDATE app_jogos.players SET seen=now()
+      const result = await pool.query(`UPDATE app_jogos.players SET seen=now(),invite_until=NULL
         WHERE token=$1 AND ${active} RETURNING code, token`, [data.token])
       if (!result.rowCount) throw new Invalid('Sua sessão expirou. Entre novamente.')
       return result.rows[0]
@@ -131,7 +133,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
         await appendChat(db,code,{text,author:rows[0].id,name:rows[0].name,reply})
       }else{
         const result=await db.query(`DELETE FROM app_jogos.players WHERE token=$1 AND code=$2
-          AND ($3::boolean=false OR seen<=now()-interval '45 seconds') RETURNING name,removed`,[token,code,action==='expire'])
+          AND ($3::boolean=false OR NOT ${present}) RETURNING name,removed`,[token,code,action==='expire'])
         const player=result.rows[0]
         if(player&&!player.removed) await appendChat(db,code,{event:'leave',text:player.name+' saiu da sala'})
       }
@@ -302,7 +304,7 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
         AND seen < now() - interval '8 seconds'`, [list.map(p=>p.token)])
       const codes=[...new Set(list.map(p=>p.code))]
       const expired=await pool.query<Member>(`SELECT code,token FROM app_jogos.players
-        WHERE code=ANY($1::char(6)[]) AND NOT removed AND seen<=now()-interval '45 seconds'`,[codes])
+        WHERE code=ANY($1::char(6)[]) AND NOT removed AND NOT ${present}`,[codes])
       for(const member of expired.rows) await chatAction(member,'expire')
       const { rows } = await pool.query<Player & State & {chat_result:string|null;chat_seq:number}>(`SELECT code,id,token,name,color,removed,game,variant,round,settings,deal,chat_result,chat_seq,coalesce(started,false) AS started
         FROM app_jogos.players LEFT JOIN app_jogos.matches USING(code)
@@ -404,6 +406,17 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
     }
   }
   io.on('connection', socket=>{
+    socket.on('room:invite',async ack=>{
+      if(typeof ack!=='function') return
+      const member=members.get(socket)
+      if(!member) return ack(false)
+      try{
+        const result=await pool.query(`UPDATE app_jogos.players SET invite_until=now()+interval '5 minutes'
+          WHERE token=$1 AND code=$2 AND ${active}
+          AND EXISTS (SELECT 1 FROM app_jogos.matches WHERE code=$2 AND NOT started)`,[member.token,member.code])
+        ack(result.rowCount===1)
+      }catch{ack(false)}
+    })
     socket.on('chat:send',async(input,ack)=>{
       if(typeof ack!=='function') return
       const member=members.get(socket)

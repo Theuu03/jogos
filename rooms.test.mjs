@@ -4,6 +4,32 @@ import { io } from 'socket.io-client'
 import { once } from 'node:events'
 
 const url = process.env.TEST_URL || 'http://127.0.0.1:3000'
+test('Convite mantém a vaga e a liderança durante a troca de aplicativo',{timeout:80000},async t=>{
+  async function connect(){
+    const s=io(url,{path:'/api/socket-io',addTrailingSlash:false,transports:['websocket'],forceNew:true})
+    t.after(()=>s.close())
+    s.room=(action,data)=>s.timeout(7000).emitWithAck('room',action,data)
+    await once(s,'connect')
+    return s
+  }
+  const host=await connect()
+  assert.equal(await host.timeout(5000).emitWithAck('room:invite'),false)
+  const session=await host.room('create',{name:'Ana',color:'#ffaa22'})
+  assert.equal(await host.timeout(5000).emitWithAck('room:invite'),true)
+  host.close()
+  await new Promise(resolve=>setTimeout(resolve,47000))
+  const guest=await connect()
+  const joined=await guest.room('join',{name:'Bia',color:'#55dd77',code:session.code})
+  assert.equal(joined.code,session.code)
+  const back=await connect()
+  const roster=once(back,'room:players')
+  assert.equal((await back.room('resume',session)).token,session.token)
+  const [players]=await roster
+  assert.equal(players.length,2)
+  assert.ok(players[0].me && players[0].leader)
+  await back.room('leave')
+  await guest.room('leave')
+})
 test('Salas: validação, entrada, isolamento, reconexão e saída', {timeout:35000},async t=>{
   async function connect(origin=url) {
     const socket = io(origin,{path:'/api/socket-io',addTrailingSlash:false,transports:['websocket'],forceNew:true})

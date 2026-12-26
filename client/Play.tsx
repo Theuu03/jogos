@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type {Socket} from 'socket.io-client'
 import { GamePicker } from './GamePicker.js'
 import {RoomChat} from './RoomChat.js'
+import {Invite,inviteCode,clearInvite} from './Invite.js'
 import type {ChatMessage} from '../chat.js'
 import { changeMatch, emptyMatch } from '../games.js'
 import { AlphabetGame } from './Alphabet.js'
@@ -116,13 +117,13 @@ export function Play({socket}:{socket:Socket}) {
   const [profile,edit] = useState<Profile>(()=>read('profile',{name:'',color:colors[0]}))
   const [room,setRoom] = useState<Room|null>(()=>read('room',null))
   const [phone,setPhone] = useState<string|null>(()=>read('phone',null))
-  const [page,setPage] = useState<Page>(room?'room':phone?'local':'home')
+  const [page,setPage] = useState<Page>(()=>room?'room':phone?'local':inviteCode()?'join':'home')
   const [board,setBoard]=useState<Alphabet|null>(null)
   const [stop,setStop]=useState<StopView|null>(null)
   const [cards,setCards]=useState<TableView|null>(null)
   const [offset,setOffset]=useState(0)
   const [round,setRound] = useState<RoundView|null>(null)
-  const [code,setCode] = useState('')
+  const [code,setCode] = useState(inviteCode)
   const [error,report] = useState('')
   const [players,setPlayers] = useState<Profile[]>([])
   const [chat,setChat]=useState<{code:string;messages:ChatMessage[]}>()
@@ -136,10 +137,9 @@ export function Play({socket}:{socket:Socket}) {
   const [local,setLocal] = useState<Profile[]>(()=>read('local',[]))
   const [extra,setExtra] = useState({name:'',color:colors[1]})
   const [busy,setBusy] = useState(false)
-  const [copied,setCopied] = useState(false)
   const [connected,setConnected] = useState(socket.connected)
   const me = {...profile,name:profile.name.trim(),me:true}
-  const go = (p:Page)=>{report('');setPage(p);setCopied(false)}
+  const go = (p:Page)=>{report('');setPage(p)}
   function reset() {
     save('room',null)
     setRoom(null)
@@ -150,8 +150,8 @@ export function Play({socket}:{socket:Socket}) {
     setCards(null)
     setMatch(emptyMatch)
     setRound(null)
-    setCode('')
-    go('online')
+    setCode(inviteCode())
+    go(inviteCode()?'join':'online')
   }
 
   function closePhone() {
@@ -185,6 +185,7 @@ export function Play({socket}:{socket:Socket}) {
         }
       } else if (action==='leave') reset()
       else if (result.token) {
+        if(result.code===inviteCode()) clearInvite()
         save('room',result)
         setRoom(result)
         go('room')
@@ -221,7 +222,10 @@ export function Play({socket}:{socket:Socket}) {
     save('profile',me)
     go(mode)
   }
-  const back = <button className="back" disabled={busy} onClick={()=>go(page==='join'?'online':'home')}>← Voltar</button>
+  const back = <button className="back" disabled={busy} onClick={()=>{
+    if(page==='join' && inviteCode()){clearInvite();setCode('');go('home')}
+    else go(page==='join'?'online':'home')
+  }}>← Voltar</button>
   const starting=phone?round:page==='room'?(cards??stop??round):null
   const count=useCountdown(starting?.countdownUntil??0,offset)
   const myId=players.find(p=>p.me)?.id
@@ -294,22 +298,21 @@ export function Play({socket}:{socket:Socket}) {
       {back}
     </>}
     {page==='join' && <>
-      <h2>Entrar em uma sala</h2>
-      <form onSubmit={e=>{e.preventDefault();void request('join')}}>
+      <h2>{inviteCode()?'Convite para jogar':'Entrar em uma sala'}</h2>
+      <form onSubmit={e=>{e.preventDefault();if(!me.name)return report('Digite seu nome para jogar.');save('profile',me);void request('join')}}>
+        {inviteCode() && <Editor value={profile} change={p=>{edit(p);report('')}}/>}
         <label htmlFor="code">Código de 6 dígitos</label>
         <input className="code" id="code" inputMode="numeric" autoComplete="one-time-code"
-          value={code} placeholder="000000" autoFocus onChange={e=>{setCode(e.target.value.replace(/\D/g,'').slice(0,6));report('')}}/>
-        <button disabled={busy || code.length!==6} className="choice mint">Entrar na sala →</button>
+          value={code} placeholder="000000" autoFocus={!inviteCode()} onChange={e=>{setCode(e.target.value.replace(/\D/g,'').slice(0,6));report('')}}/>
+        <button disabled={busy || code.length!==6 || !me.name} className="choice mint">Entrar na sala →</button>
       </form>
       {back}
     </>}
     {page==='room' && room && <>
       <h2>Código da sala</h2>
       <div className="code">{room.code}</div>
-      <button className="copy" onClick={async()=>{
-        try { await navigator.clipboard.writeText(room.code);setCopied(true);setTimeout(()=>setCopied(false),2200) }
-        catch { report('Selecione o código acima para copiar.') }
-      }}>{copied?'Copiado!':'Copiar código'}</button>
+      {inviteCode() && inviteCode()!==room.code && <p>Você está em outra sala. Saia dela para abrir o convite da sala {inviteCode()}.</p>}
+      {!match.started && <Invite code={room.code} socket={socket}/>}
       {!connected ? <p>Reconectando…</p> : !players.length ? <p>Carregando jogadores…</p> :
         <Players players={players} busy={busy} manage={leader?.me && !match.started ?
           (action,id)=>request(action,undefined,undefined,id) : undefined}/>}
