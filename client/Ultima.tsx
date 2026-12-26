@@ -46,6 +46,81 @@ function Card({face}:{face?:Face}){
     <small><SymbolMark value={face.value}/></small>
   </span>
 }
+type Flight={seat:number;face?:Face;delay:number}
+function purchases(before:TableView,r:TableView){
+  const flights:Flight[]=[]
+  if(before.id!==r.id || before.me!==r.me || before.rev>=r.rev) return flights
+  r.players.forEach((p,seat)=>{
+    const count=p.count-before.players[seat].count
+    for(let i=0;i<count;i++){
+      const face=seat===r.me?r.hand[r.hand.length-count+i]:undefined
+      flights.push({seat,face,delay:i*Math.min(110,550/Math.max(1,count-1))})
+    }
+  })
+  return flights
+}
+
+function DrawFlights({flights,done}:{flights:Flight[];done:()=>void}){
+  const layer=useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(()=>{
+    const root=layer.current!
+    const table=root.parentElement!
+    const stack=table.querySelector<HTMLElement>('.buyStack')!
+    const source=stack.getBoundingClientRect()
+    const row=table.querySelector<HTMLElement>('.seats')!
+    const seatFor=(i:number)=>row.querySelector<HTMLElement>('[data-seat="'+i+'"]')
+    const first=flights.find(f=>!f.face)
+    const focus=first && seatFor(first.seat)
+    if(focus && row.scrollWidth>row.clientWidth){
+      const bounds=row.getBoundingClientRect(), box=focus.getBoundingClientRect()
+      if(box.left<bounds.left||box.right>bounds.right)
+        row.scrollTo({left:row.scrollLeft+box.left-bounds.left+(box.width-bounds.width)/2,behavior:'instant'})
+    }
+    const animations:Animation[]=[]
+    const duration=720
+    const wait=table.querySelector('.sceneShade')?580:0
+    const centerX=source.left+source.width/2, centerY=source.top+source.height/2
+    const bounds=row.getBoundingClientRect()
+    flights.forEach(({seat,face,delay},i)=>{
+      const card=root.children[i] as HTMLElement
+      const target=face?table.querySelector<HTMLElement>('[data-hand-card="'+face.id+'"]'):seatFor(seat)
+      if(!target) return
+      const box=target.getBoundingClientRect()
+      const x=box.left+box.width/2
+      const dx=(face?x:Math.max(bounds.left+20,Math.min(bounds.right-20,x)))-centerX
+      const dy=box.top+box.height/2-centerY
+      const matrix=new DOMMatrix(getComputedStyle(target).transform)
+      const angle=face?Math.atan2(matrix.b,matrix.a)*180/Math.PI:0
+      card.style.left=centerX-card.offsetWidth/2+'px'
+      card.style.top=centerY-card.offsetHeight/2+'px'
+      const timing={duration,delay:wait+delay,fill:'backwards' as const}
+      animations.push(card.animate([
+        {opacity:0,transform:'translate(0,0) rotateX(18deg) scale(.96)',offset:0},
+        {opacity:1,transform:'translate(0,-7px) scale(1)',offset:.06,easing:'ease-out'},
+        {opacity:1,transform:'translate('+ (dx*.42+22)+'px,'+(dy*.37-22)+'px) rotate(9deg) scale('+(face?1.12:.8)+')',offset:.46,easing:'cubic-bezier(.26,.55,.3,1)'},
+        {opacity:face?1:0,transform:'translate('+dx+'px,'+dy+'px) rotate('+angle+'deg) scale('+(face?1:.16)+')'}
+      ],timing))
+      if(face){
+        animations.push(card.firstElementChild!.animate([
+          {transform:'rotateY(0deg)',offset:.1},
+          {transform:'rotateY(180deg)',offset:.79}, {transform:'rotateY(180deg)'}
+        ],{...timing,easing:'ease-in-out'}))
+        animations.push(target.animate([{opacity:0},{opacity:0}],{duration:wait+delay+duration}))
+      }else if(!delay){
+        animations.push(target.animate([{boxShadow:'0 0 0 4px #ffdc47'},{boxShadow:'0 0 0 12px #ffdc4700'}],{duration:360,delay:wait+duration-120}))
+      }
+    })
+    sound('card')
+    const timer=setTimeout(done,wait+duration+Math.max(...flights.map(f=>f.delay))+20)
+    return ()=>{clearTimeout(timer);animations.forEach(a=>a.cancel())}
+  },[flights,done])
+  return <div className="drawFlights" ref={layer} aria-hidden="true">
+    {flights.map(({face},i)=><div className="drawFlight" key={i}><div>
+      <Card/>{face && <Card face={face}/>}
+    </div></div>)}
+  </div>
+}
+
 function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number)=>void}){
   const [offset,setOffset]=useState(0)
   const drag=useRef<{id:number;x:number;start:number;step:number;moved:boolean}|null>(null)
@@ -100,7 +175,7 @@ function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number
       // Cada passo expõe 44% da carta. Ao selecionar, abrimos mais 70% de cada lado.
       const x=44*distance+70*spread
       const y=arc*arc*.55-16*lift
-      return <button key={c.id} aria-label={c.color==='preto'?descriptions[c.value][0]:c.value+' '+c.color}
+      return <button key={c.id} data-hand-card={c.id} aria-label={c.color==='preto'?descriptions[c.value][0]:c.value+' '+c.color}
         style={{transform:'translate('+x+'%, '+y+'px) rotate('+Math.sign(distance)*arc*2.6+'deg)'}}
         aria-pressed={index===i} tabIndex={center===i?0:-1}
         onClick={()=>select(i)}
@@ -116,6 +191,9 @@ function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number
 }
 type Props={r:TableView;leader:boolean;busy:boolean;connected:boolean;offset:number;error:string;send:(action:string,value?:unknown)=>void}
 export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
+  const previous=useRef(r)
+  const [flights,setFlights]=useState<Flight[]>([])
+  const finishDraw=React.useCallback(()=>setFlights([]),[])
   const [clock,setClock]=useState(Date.now)
   const [selected,select]=useState<number>()
   const [dialog,show]=useState<'buy'|'menu'|'details'|'history'|'played'>()
@@ -129,8 +207,13 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
     const timer=setInterval(()=>setClock(Date.now()),100)
     return ()=>clearInterval(timer)
   },[])
-  useEffect(()=>{
-    select(index)
+  React.useLayoutEffect(()=>{
+    const batch=purchases(previous.current,r)
+    previous.current=r
+    select(batch.some(f=>f.face)?r.hand.length-1:index)
+    if(batch.length && !document.hidden && typeof Element.prototype.animate==='function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      setFlights(batch)
+    else finishDraw()
     show(current=>current==='buy'||r.phase==='choice'||r.phase==='final'||(r.phase!=='turn'&&r.picker===r.me)?undefined:current)
   },[r.rev])
   useEffect(()=>{
@@ -185,11 +268,11 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
   useEffect(()=>{
     const seat=currentSeat.current
     const row=seat?.parentElement
-    if(scene || !seat || !row || row.scrollWidth<=row.clientWidth) return
+    if(flights.length || scene || !seat || !row || row.scrollWidth<=row.clientWidth) return
     const left=row.scrollLeft+seat.getBoundingClientRect().left-row.getBoundingClientRect().left
     row.scrollTo({left:left+(seat.offsetWidth-row.clientWidth)/2,
       behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
-  },[actor,readyAt,!!scene])
+  },[actor,readyAt,!!scene,flights.length])
   const overlay=scene?<Impact key={scene.until} {...scene} last={r.last?.until===scene.until && scene.title!=='Última!'?r.last.name:undefined}/>:
     cue && mine?<div className="turnCue" role="status"><b>Sua vez!</b></div>:null
   const info=dialog==='details'||dialog==='history'||dialog==='played'
@@ -207,7 +290,7 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
         <b className={seconds<=5?'hot':''}>{seconds}s</b>
       </div>
       <div className={'seats'+(r.players.length<=3?' compactSeats':'')}>
-        {r.players.map((p,i)=>r.left.includes(i)?null:<div key={p.id} ref={actor===i?currentSeat:null}
+        {r.players.map((p,i)=>r.left.includes(i)?null:<div key={p.id} data-seat={i} ref={actor===i?currentSeat:null}
           className={'seat'+(actor===i?' current':'')+(actor===i && cue && !mine?' announceSeat':'')}>
           <Avatar color={p.color}/><div><strong>{p.name}{i===r.me?' (você)':''}</strong>
           <div>{p.count?<><span className="miniDeck" aria-hidden="true">{Array.from({length:Math.min(3,p.count)},(_,n)=><span key={n}/>)}</span>
@@ -241,6 +324,7 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
         </div>
       </div>
     </div>
+    {flights.length>0 && <DrawFlights flights={flights} done={finishDraw}/>}
     <dialog className="faceInfo" ref={details} aria-label={dialog==='history'?'Histórico de jogadas':'Detalhes da carta'} onCancel={()=>show(undefined)}>
       {dialog==='history' && <>
         <h2>Histórico de jogadas</h2>

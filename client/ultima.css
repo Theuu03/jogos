@@ -224,3 +224,9 @@ body:has(.ultima) { overflow:hidden }
   .ultima *,.ultima.myTurn::after { animation:none; transition:none }
   .wildImpact>div { display:none }
 }
+
+.drawFlights { position:fixed; inset:0; pointer-events:none; z-index:8; overflow:hidden }
+.drawFlight { position:absolute; opacity:0; width:var(--cw); height:var(--ch); perspective:720px; will-change:transform }
+.drawFlight>div { width:100%; height:100%; transform-style:preserve-3d }
+.drawFlight .tile { position:absolute; inset:0; backface-visibility:hidden; animation:none }
+.drawFlight .tile:not(.reverse) { transform:rotateY(180deg) }

@@ -55,6 +55,13 @@ test('Última! · privacidade, distribuição das pretas e efeitos entre servido
   assert.ok((await a.request('play',old)).error)
   await all(s=>s.r.rev===1)
   assert.equal(a.r.hand.length,22)
+  const drawn=a.r.hand.at(-1)
+  assert.ok(!ids.has(drawn.id))
+  for(const other of [next,third]){
+    assert.equal(other.r.players[a.r.me].count,22)
+    assert.equal(other.r.hand.length,21)
+    assert.ok(!JSON.stringify(other.r).includes(JSON.stringify(drawn)))
+  }
   const wild=['+2','link','rain','block','reverse'].map(v=>a.r.hand.find(c=>c.value===v)).find(Boolean)
   await ok(a.play('card',wild.id))
   await all(s=>s.r.scene?.effect===wild.value && Date.now()>=s.r.readyAt)
