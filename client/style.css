@@ -90,6 +90,10 @@ dialog p { font-weight:400; line-height:1.4 }
 .homeMode + .homeMode { border-top:2px dashed #21183833; padding-top:14px }
 .homeMode h2 { display:flex; align-items:center; justify-content:center; gap:6px; font-size:clamp(14px,3.6vw,16px); letter-spacing:-.35px; line-height:1.25; text-wrap:balance }
 .homeMode h2 svg { width:25px; height:25px; flex:none }
+.myProfile { display:grid; gap:10px; min-width:0; grid-template-columns:100% }
+.profileActions { display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap }
+.profileActions button { font-size:14px; border:2px solid; border-radius:12px; box-shadow:0 2px; padding:7px 12px; background:#eee8ff }
+.profileActions .forgetProfile { background:transparent; border:0; box-shadow:none; text-decoration:underline; padding:6px }
 .profile { display:flex; align-items:center; gap:16px }
 .avatar { flex:none; width:82px; aspect-ratio:1; border:3px solid var(--ink); border-radius:50%; box-shadow:2px 3px var(--ink) }
 .fields { flex:1; min-width:0 }

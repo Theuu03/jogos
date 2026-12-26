@@ -51,6 +51,46 @@ function Editor({value,change,extra=false}:{value:Profile;change:(p:Profile)=>vo
   </div>
 }
 
+const profileKey='algumjogo-perfil'
+function savedProfile():Profile|undefined {
+  try {
+    const p=JSON.parse(localStorage.getItem(profileKey)??'null')
+    if(typeof p?.name==='string' && p.name.trim() && p.name.length<=20 &&
+      typeof p.color==='string' && /^#[a-f0-9]{6}$/i.test(p.color)) return {name:p.name,color:p.color}
+  } catch { /* Armazenamento bloqueado ou dados inválidos. */ }
+}
+
+function MyProfile({value,change}:{value:Profile;change:(p:Profile)=>void}){
+  const [saved,setSaved]=useState(savedProfile)
+  const [notice,setNotice]=useState('')
+  const name=value.name.trim()
+  const same=saved?.name===name && saved.color===value.color
+  function persist(remove:boolean){
+    try {
+      if(remove){
+        localStorage.removeItem(profileKey)
+        sessionStorage.removeItem('profile')
+        setSaved(undefined)
+        setNotice('Perfil removido deste navegador.')
+      }else{
+        const profile={name,color:value.color}
+        localStorage.setItem(profileKey,JSON.stringify(profile))
+        setSaved(profile)
+        setNotice('')
+      }
+    }catch{setNotice('Não foi possível alterar os dados salvos. Confira as permissões do navegador.')}
+  }
+  return <div className="myProfile">
+    <Editor value={value} change={p=>{setNotice('');change(p)}}/>
+    <div className="profileActions">
+      {same?<small role="status">✓ Perfil salvo neste navegador</small>:
+        <button type="button" disabled={!name} onClick={()=>persist(false)}>{saved?'Atualizar perfil salvo':'Salvar perfil neste navegador'}</button>}
+      {saved && <button type="button" className="forgetProfile" onClick={()=>persist(true)}>Remover</button>}
+    </div>
+    {notice && <small role="status">{notice}</small>}
+  </div>
+}
+
 function PlayerMenu({player,manage,busy}:{player:Profile;manage:Manage;busy?:boolean}) {
   const modal = React.useRef<HTMLDialogElement>(null)
   const [action,choose] = useState<Management>()
@@ -120,7 +160,7 @@ function useCountdown(until:number,offset:number){
 }
 
 export function Play({socket}:{socket:Socket}) {
-  const [profile,edit] = useState<Profile>(()=>read('profile',{name:'',color:colors[0]}))
+  const [profile,edit] = useState<Profile>(()=>savedProfile()??read('profile',{name:'',color:colors[0]}))
   const [room,setRoom] = useState<Room|null>(()=>read('room',null))
   const [phone,setPhone] = useState<string|null>(()=>read('phone',null))
   const [page,setPage] = useState<Page>(()=>room?'room':phone?'local':inviteCode()?'join':'home')
@@ -295,7 +335,7 @@ export function Play({socket}:{socket:Socket}) {
   </div>
   return <div className="panel">
     {page==='home' && <>
-      <Editor value={profile} change={p=>{edit(p);report('')}}/>
+      <MyProfile value={profile} change={p=>{edit(p);report('')}}/>
       <section className="homeMode">
         <h2><Phone/>Todos vão jogar em um único celular</h2>
         <button className="choice" disabled={busy} onClick={()=>choose('local')}>Escolher jogo</button>
@@ -333,7 +373,7 @@ export function Play({socket}:{socket:Socket}) {
     {page==='join' && <>
       <h2>{inviteCode()?'Convite para jogar':'Entrar em uma sala'}</h2>
       <form onSubmit={e=>{e.preventDefault();if(!me.name)return report('Digite seu nome para jogar.');save('profile',me);void request('join')}}>
-        {inviteCode() && <Editor value={profile} change={p=>{edit(p);report('')}}/>}
+        {inviteCode() && <MyProfile value={profile} change={p=>{edit(p);report('')}}/>}
         <label htmlFor="code">Código de 6 dígitos</label>
         <input className="code" id="code" inputMode="numeric" autoComplete="one-time-code"
           value={code} placeholder="000000" autoFocus={!inviteCode()} onChange={e=>{setCode(e.target.value.replace(/\D/g,'').slice(0,6));report('')}}/>
