@@ -251,7 +251,8 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
       }
       await db.query(`INSERT INTO app_jogos.matches(code,game,started,round,variant) VALUES($1,$2,$3,$4,$5)
         ON CONFLICT (code) DO UPDATE SET game=excluded.game, started=excluded.started, round=excluded.round, variant=excluded.variant`,[code,next.game,next.started,round,next.variant])
-      if(action==='finish') await db.query('UPDATE app_jogos.players SET recommendation=NULL WHERE code=$1 AND recommendation IS NOT NULL',[code])
+      if(action==='finish') await db.query(`UPDATE app_jogos.players SET recommendation=NULL
+        WHERE code=$1 AND recommendation->>'game'=$2`,[code,state.game])
       if(round && round.id!==state.round?.id){
         if(isStop(round)) await db.query('UPDATE app_jogos.matches SET stop_letters=$2 WHERE code=$1',[code,round.usedLetters])
         const name=catalog.find(g=>g.id===next.game)?.name??next.game
