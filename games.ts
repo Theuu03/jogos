@@ -3,12 +3,13 @@ import type { DealSettings } from './ultima-model.js'
 type Variant = {id:string; name:string; description?:string}
 export type Game = { id: string; name: string; description?:string; minPlayers: number; onlineOnly?:boolean; variants?:Variant[] }
 export type Recommendation={game:string;variant?:string}
-export type Match = { game: string | null; started: boolean; variant?:string; settings?:StopSettings; deal?:DealSettings }
+export type Match = { game: string | null; started: boolean; variant?:string; settings?:StopSettings; deal?:DealSettings; lives?:number }
 export type Command = 'select' | 'start' | 'finish'
 export const countdownMs=3000
 
 // Catálogo compartilhado pelo servidor e pelos dois modos de jogo.
 export const games: readonly Game[] = [
+  {id:'corrente',name:'Corrente',description:'Passe a bomba em 10 segundos! A última letra de cada palavra vira a inicial da próxima. Use palavras em português sem repetir. Vence quem ficar por último.',minPlayers:2,onlineOnly:true},
   {id:'ultima',name:'Última!',description:'Seja o primeiro a ficar sem cartas. Use bloqueios, inversões e compras para atrapalhar os outros.',minPlayers:2,onlineOnly:true,variants:[
     {id:'special',name:'Especial',description:'Combine cor ou número, acumule +4 e esvazie a mão.'}
   ]},

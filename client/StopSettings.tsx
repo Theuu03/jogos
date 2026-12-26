@@ -19,7 +19,7 @@ export function StopOptions({value,save,busy}:{value:StopSettings;save?:(v:StopS
     <summary>Configurações · {enabled.length} categorias · {value.letters.length} letras</summary>
     {!save && <p>Só o líder pode editar.</p>}
     <StopTimers key={value.duration+'-'+value.minimum} value={value} save={save} busy={busy}/>
-    <h3>Categorias</h3>
+    <h3>Categorias {save && <button className="restore" disabled={busy} onClick={()=>{setError('');save({...value,enabled:defaultStop.enabled})}}>Restaurar seleção padrão</button>}</h3>
     <div className="tags">{categories.map(c=>option('enabled',c))}</div>
     {save && <form onSubmit={e=>{
       e.preventDefault()
@@ -33,7 +33,7 @@ export function StopOptions({value,save,busy}:{value:StopSettings;save?:(v:StopS
       <button aria-label="Adicionar categoria" disabled={busy || !name.trim()}>+</button>
     </form>}
     {error && <p role="alert">{error}</p>}
-    <h3>Letras</h3>
+    <h3>Letras {save && <button className="restore" disabled={busy} onClick={()=>{setError('');save({...value,letters:defaultStop.letters})}}>Restaurar padrão</button>}</h3>
     <div className="tags initials">{letters.map(l=>option('letters',l))}</div>
     <p>Em verde, as opções ativas.</p>
   </details>

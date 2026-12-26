@@ -1,0 +1,47 @@
+main:has(.chainGame) h1 { display:none }
+.panel.chainGame { gap:13px; overflow-wrap:anywhere; padding:18px; position:relative }
+.chainHead,.chainOrder li,.chainHistory div { display:flex; align-items:center; gap:8px }
+.chainHead { justify-content:space-between; font-size:14px }
+.chainHead strong { text-transform:uppercase; letter-spacing:1px; background:var(--yellow); padding:5px 11px; border-radius:20px; border:2px solid; transform:rotate(-4deg) }
+.chainGame h2 { animation:popChain .45s cubic-bezier(.2,1.75,.4,1) }
+.chainStage { display:flex; align-items:center; justify-content:center; gap:4%; background:#f4eaff; border:2px solid; border-radius:22px; padding:6px 12px; overflow:hidden }
+.bombArrival { width:48%; max-width:178px; animation:catchBomb .8s both }
+.chainBomb { width:100%; display:block; overflow:visible }
+.fuseSpark { transform-origin:173px 22px; animation:spark .42s alternate infinite }
+.chainClock { display:grid; gap:6px; width:48%; text-align:left }
+.chainClock strong { font-size:clamp(36px,12vw,58px); letter-spacing:-3px; font-variant-numeric:tabular-nums; line-height:1 }
+.chainClock small { font-size:14px }
+.chainClock b { color:#a6153e; text-decoration:underline }
+.chainMeter { background:var(--ink); border:3px solid; border-radius:18px; overflow:hidden }
+.chainMeter div { height:10px; background:var(--mint); transition:width .08s linear }
+.dangerTime .chainMeter div { background:#ff573f }
+.dangerTime .chainClock strong,.chainOrder b,.chainGame [role=alert] { color:#aa153b }
+.armed::before { content:""; position:fixed; inset:0; z-index:7; pointer-events:none; box-shadow:inset 0 0 48px 11px #ff5e19bf; animation:alarmChain .8s ease-in-out infinite alternate }
+.armed .chainBomb { animation:rattleChain .32s ease-in-out infinite alternate }
+.armed.dangerTime::before { animation-duration:.36s }
+.armed.dangerTime .chainBomb { animation-duration:.12s }
+.armed .chainStage { background:#ffe1bc }
+.chainGame form { gap:9px }
+.chainGame input { font-size:20px }
+.chainGame .choice { min-height:47px }
+.chainOrder { display:grid; padding:0; margin:0; gap:6px }
+.chainOrder li { padding:5px 10px; border:2px solid transparent; border-radius:13px; text-align:left }
+.chainOrder li[aria-current=true] { border-color:var(--ink); background:var(--yellow); box-shadow:2px 2px }
+.chainOrder li.out { opacity:.62 }
+.chainOrder b,.chainHistory span { margin-left:auto; flex:none }
+.chainOrder .avatar { width:28px; border:2px solid; box-shadow:none }
+.chainHistory { padding:10px; border-top:2px dashed #21193644 }
+.chainHistory summary { cursor:pointer }
+.chainHistory div { text-align:left; margin-top:10px }
+.chainHistory span { max-width:45% }
+.chainBlast { min-height:285px; display:grid; justify-items:center; align-content:center; gap:14px; animation:popChain .45s both }
+.chainBlast strong { display:grid; place-content:center; width:208px; height:141px; font-size:45px; font-weight:1000; color:var(--paper); text-shadow:3px 4px var(--ink); background:#cf2d3b; transform:rotate(-9deg); clip-path:polygon(0 23%,21% 27%,14% 0,40% 17%,54% 0,62% 17%,95% 2%,86% 30%,100% 44%,90% 60%,99% 87%,73% 78%,65% 100%,50% 80%,27% 99%,24% 76%,0 91%,10% 55%); animation:burstChain .65s both }
+.chainBlast b { background:var(--pink); border:2px solid; border-radius:15px; padding:5px 12px }
+.chainChampion { justify-self:center; animation:popChain .7s both }
+@keyframes catchBomb { 0% { transform:translate(-165%,-65%) rotate(-150deg) } 57% { transform:translateY(7%) rotate(15deg) } 76% { transform:translateY(-10%) rotate(-6deg) } }
+@keyframes popChain { from { transform:scale(.72); opacity:0 } }
+@keyframes burstChain { 0% { transform:scale(.1) } 35% { transform:scale(1.27) rotate(9deg) } }
+@keyframes alarmChain { to { box-shadow:inset 0 0 82px 17px #ef214dcc } }
+@keyframes spark { to { transform:scale(.65) rotate(42deg) } }
+@keyframes rattleChain { from { transform:rotate(-3deg) } to { transform:rotate(3deg) } }
+@media(prefers-reduced-motion:reduce){ .chainGame *,.chainGame::before { animation:none!important } }

@@ -9,13 +9,15 @@
     "dev": "tsx watch local.ts --dev",
     "build": "tsc && vite build",
     "start": "node dist/local.js",
-    "test": "node --test --test-concurrency=1 smoke.test.mjs rooms.test.mjs chat.test.mjs impostor.test.mjs alphabet.test.mjs stop.test.mjs ultima.test.mjs collision.test.mjs",
+    "test": "node --test --test-concurrency=1 smoke.test.mjs rooms.test.mjs chat.test.mjs impostor.test.mjs alphabet.test.mjs stop.test.mjs corrente-rules.test.mjs corrente.test.mjs ultima.test.mjs collision.test.mjs",
     "test:ultima": "npm run build && node --test ultima-rules.test.mjs",
     "test:stop-rules": "npm run build && node --test stop-rules.test.mjs"
   },
   "dependencies": {
+    "dictionary-pt": "^4.0.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "hunspell-wasm": "^0.3.0",
     "pg": "^8.23.1",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",

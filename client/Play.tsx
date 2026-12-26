@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type {Socket} from 'socket.io-client'
+import {Corrente} from './Corrente.js'
+import type {Chain} from '../corrente.js'
 import { GamePicker } from './GamePicker.js'
 import {GameSuggestions} from './GameSuggestions.js'
 import type {Recommendation} from '../games.js'
@@ -124,6 +126,7 @@ export function Play({socket}:{socket:Socket}) {
   const [page,setPage] = useState<Page>(()=>room?'room':phone?'local':inviteCode()?'join':'home')
   const [board,setBoard]=useState<Alphabet|null>(null)
   const [stop,setStop]=useState<StopView|null>(null)
+  const [chain,setChain]=useState<Chain|null>(null)
   const [cards,setCards]=useState<TableView|null>(null)
   const [offset,setOffset]=useState(0)
   const [round,setRound] = useState<RoundView|null>(null)
@@ -160,6 +163,7 @@ export function Play({socket}:{socket:Socket}) {
     setBoard(null)
     setStop(null)
     setCards(null)
+    setChain(null)
     setMatch(emptyMatch)
     setRound(null)
     setCode(inviteCode())
@@ -179,14 +183,14 @@ export function Play({socket}:{socket:Socket}) {
     report('')
     try {
       const data = action==='resume' ? room : action==='phone' || action==='play'
-        ? {action:move,value,key:phone,id:cards?.id ?? stop?.id ?? board?.id ?? round?.id,turn:round?.turn,poll:cards?.rev??round?.poll,
+        ? {action:move,value,key:phone,id:chain?.id ?? cards?.id ?? stop?.id ?? board?.id ?? round?.id,turn:round?.turn,poll:chain?.rev??cards?.rev??round?.poll,
            variant:action==='phone'?localMatch.variant:undefined,people:action==='phone' && move==='start'?[me,...local]:undefined}
         : action==='configure'?{settings:value}:action==='kick'||action==='transfer' ? {target:value} : {name:me.name,color:me.color,code,game,variant:move}
       const result = await socket.timeout(10000).emitWithAck('room',action,data)
       if (result.error) {
         if (result.expired) reset()
         report(result.error)
-      } else if(action==='configure') setMatch(prev=>prev.game==='ultima'?{...prev,deal:result.settings}:{...prev,settings:result.settings})
+      } else if(action==='configure') setMatch(prev=>prev.game==='corrente'?{...prev,lives:result.settings.lives}:prev.game==='ultima'?{...prev,deal:result.settings}:{...prev,settings:result.settings})
       else if (action==='phone') {
         if (move==='finish') closePhone()
         else {
@@ -217,6 +221,8 @@ export function Play({socket}:{socket:Socket}) {
     function updateRound(data:RoundView|null,time:number){setRound(data);if(data && time)setOffset(time-Date.now())}
     function updateStop(data:StopView|null,time:number){setStop(data);if(data)setOffset(time-Date.now())}
     socket.on('stop:view',updateStop)
+    function updateChain(data:Chain|null,time:number){setChain(data);if(data){setOffset(time-Date.now());report('')}}
+    socket.on('chain:view',updateChain)
     function updateCards(data:TableView|null,time:number){setCards(data);if(data){setOffset(time-Date.now());report('')}}
     socket.on('cards:view',updateCards)
     socket.on('alphabet:board',updateBoard)
@@ -226,7 +232,7 @@ export function Play({socket}:{socket:Socket}) {
       report(reason==='removed'?'O líder removeu você da sala.':'Sua sessão expirou. Entre novamente.')
     }
     socket.on('connect',online).on('disconnect',offline).on('room:players',setPlayers).on('room:expired',expired).on('room:match',setMatch).on('room:round',updateRound)
-    return ()=>{socket.off('cards:view',updateCards).off('stop:view',updateStop).off('alphabet:board',updateBoard).off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',updateRound)}
+    return ()=>{socket.off('chain:view',updateChain).off('cards:view',updateCards).off('stop:view',updateStop).off('alphabet:board',updateBoard).off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',updateRound)}
   },[room,phone])
   useEffect(()=>{save('local',local)},[local])
   function choose(mode:'local'|'create'|'join') {
@@ -241,7 +247,7 @@ export function Play({socket}:{socket:Socket}) {
     report('')
     go('home')
   }}>← Voltar</button>
-  const starting=phone?round:page==='room'?(cards??stop??round):null
+  const starting=phone?round:page==='room'?(chain??cards??stop??round):null
   const count=useCountdown(starting?.countdownUntil??0,offset)
   const lastCount=React.useRef(0)
   useEffect(()=>{
@@ -265,6 +271,9 @@ export function Play({socket}:{socket:Socket}) {
   if(count) return <div className="gameCountdown" role="status">
     <h2>Prepare-se!</h2><b key={count}>{count}</b>
   </div>
+  if(page==='room' && chain && leader) return <Corrente key={chain.id} r={chain} me={myId} leader={!!leader.me}
+    connected={connected} busy={busy} offset={offset} error={error}
+    send={(action,value)=>action==='finish'?request(action):request('play',undefined,action,value)}/>
   if(page==='room' && cards && leader) return <Ultima key={cards.id} r={cards} leader={!!leader.me} busy={busy}
     connected={connected} offset={offset} error={error}
     send={(action,value)=>action==='finish'?request(action):request('play',undefined,action,value)}/>

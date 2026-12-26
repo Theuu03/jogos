@@ -33,6 +33,12 @@ O nome e a cor ficam na sessão da aba. No modo local os demais jogadores ficam 
 A primeira operação de sala cria app_jogos.players. A lista é sincronizada a cada dois segundos entre instâncias. Sair remove o perfil da sala. Se a conexão cair, o perfil continua ativo por 45 segundos desde a última atualização no banco. Sem jogadores ativos, o código deixa de dar acesso à sala. Registros inativos há mais de uma hora são limpos na inicialização do serviço de salas de uma nova instância.
 
 O teste rooms.test.mjs cria duas salas temporárias. Para testar a comunicação entre instâncias, aponte TEST_URL e SECOND_URL para dois servidores conectados ao mesmo banco de desenvolvimento.
+## Corrente
+
+Para duas ou mais pessoas, cada uma no próprio celular. O líder configura de 1 a 9 vidas (padrão 1). O servidor sorteia a ordem e a primeira letra. Cada jogador tem 10 segundos para enviar uma palavra inédita. A última letra passa a ser a inicial exigida, sem distinção de acentos. O tempo das animações de passagem e explosão fica fora dos 10 segundos. Ao perder uma vida a letra é mantida. Quem fica sem vidas sai da fila. A última pessoa com vidas vence.
+
+O servidor usa o [VERO em português brasileiro](https://github.com/LibreOffice/dictionaries/tree/master/pt_BR) via [dictionary-pt](https://www.npmjs.com/package/dictionary-pt) (LGPL-3.0 ou MPL-2.0) com [hunspell-wasm](https://www.npmjs.com/package/hunspell-wasm) (LGPL-2.0, GPL-2.0 ou MPL-1.1). Os pacotes são usados sem alterações, com suas licenças originais. O dicionário é carregado no servidor e os palpites não são enviados para serviços externos. O corretor não é exaustivo. Aceita-se uma palavra de 2 a 64 caracteres, incluindo hífens internos. A verificação de repetição ignora caixa e normaliza Unicode, preservando diferenças de acentuação.
+
 ## Impostor
 
 Selecione Impostor com pelo menos três jogadores. Os dois modos precisam de conexão com o servidor. A primeira operação inicializa app_jogos.words, app_jogos.matches e app_jogos.shared_phone. Se a tabela de palavras estiver vazia, ela recebe a lista de words.ts. Para adicionar novas palavras, insira linhas na coluna word.

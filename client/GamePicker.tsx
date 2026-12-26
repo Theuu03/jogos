@@ -10,7 +10,7 @@ type Props = {
   leader?: string
   busy?: boolean
   local?: boolean
-  configure?:(s:StopSettings|DealSettings)=>void
+  configure?:(s:StopSettings|DealSettings|{lives:number})=>void
   send: (command: Command, id?: string,variant?:string) => void
 }
 
@@ -22,25 +22,38 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
   const waiting = leader !== undefined
   const missing = selected ? selected.minPlayers-count : 0
   const deal=match.deal??defaults
-  const options=selected?.id==='ultima'?<div className="dealOptions">
+  const lives=match.lives??1
+  const options=selected?.id==='corrente'?<div className="dealOptions">
+    <p>Digite uma palavra em português com pelo menos duas letras, sem repetir. Comece com a última letra da palavra anterior. Passe a bomba em 10 segundos ou perca uma vida.</p>
+    <div><span>Vidas por pessoa</span>
+      {!waiting && <button aria-label="Diminuir vidas" disabled={busy||lives<=1} onClick={()=>configure?.({lives:lives-1})}>−</button>}
+      <b>{lives}</b>
+      {!waiting && <button aria-label="Aumentar vidas" disabled={busy||lives>=9} onClick={()=>configure?.({lives:lives+1})}>+</button>}
+      {!waiting && <button className="restore" disabled={busy||lives===1} onClick={()=>configure?.({lives:1})}>Padrão · 1</button>}
+    </div>
+  </div>:selected?.id==='ultima'?<div className="dealOptions">
     <strong>Cartas por pessoa</strong>
     {(['regular','special'] as const).map(key=>{
       const min=key==='regular'?1:0
       const max=key==='regular'?Math.min(maxHand(count),maxTotal(count)-deal.special):maxTotal(count)-deal.regular
       const label=key==='regular'?'Comuns':'Cartas pretas'
-      return <div key={key}>{label}
+      return <div key={key}><span>{label}</span>
         {!waiting && <button aria-label={'Diminuir '+label} disabled={busy||deal[key]<=min}
           onClick={()=>configure?.({...deal,[key]:Math.min(max,deal[key]-1)})}>−</button>}
         <b>{deal[key]}</b>
         {!waiting && <button aria-label={'Aumentar '+label} disabled={busy||deal[key]>=max}
           onClick={()=>configure?.({...deal,[key]:deal[key]+1})}>+</button>}
+        {!waiting && <button className="restore" disabled={busy||deal[key]===defaults[key]||defaults[key]>max}
+          onClick={()=>configure?.({...deal,[key]:defaults[key]})}>Padrão · {defaults[key]}</button>}
       </div>
     })}
     <small>80 comuns e {specialCount} pretas aleatórias</small>
     <label className="cutOption"><input type="checkbox" checked={!!deal.cut} disabled={waiting||busy}
       onChange={e=>configure?.({...deal,cut:e.target.checked})}/> Corte</label>
+    {!waiting && <button className="restore" disabled={busy||!deal.cut} onClick={()=>configure?.({...deal,cut:false})}>Corte padrão · desligado</button>}
     <small>Fora da sua vez, jogue uma carta comum da mesma cor e número da última jogada. A partida segue a partir de você. Cartas pretas não valem.</small>
     {deal.special*count>specialCount && <small>Depois de distribuir todas as pretas, as vagas restantes recebem comuns.</small>}
+    {!waiting && <button className="restore" disabled={busy} onClick={()=>configure?.(defaults)}>Restaurar tudo</button>}
   </div>:selected?.id==='stop' && <StopOptions value={match.settings??defaultStop} busy={busy} save={waiting?undefined:configure}/>
 
   if (match.started) return <section className="picker" aria-live="polite">
@@ -76,6 +89,8 @@ export function GamePicker({match,count,leader,busy,send,local,configure}:Props)
       <strong>Versão</strong>
       <div>{selected.variants?.map(v=><button key={v.id} disabled={busy || selected.variants?.length===1}
         aria-pressed={current===v} onClick={()=>send('select',selected.id,v.id)}>{v.name}</button>)}</div>
+      {selected.variants && selected.variants.length>1 && !waiting && <button className="restore" disabled={busy||selected.variants[0]===current}
+        onClick={()=>send('select',selected.id,selected.variants![0].id)}>Padrão · {selected.variants[0].name}</button>}
       {current.description && <p>{current.description}</p>}
     </div>}
     {!open && options}
