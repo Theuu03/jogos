@@ -23,7 +23,7 @@ type Profile = { name:string; color:string; me?:boolean; leader?:boolean; id?:st
 type Management = 'kick'|'transfer'
 type Manage = (action:Management,id:string)=>Promise<void>
 type Room = { token:string; code:string }
-type Page = 'home'|'local'|'online'|'join'|'room'
+type Page = 'home'|'local'|'join'|'room'
 const colors = ['#ff789d','#ffdc47','#56e3b2','#4e53db','#a178ff','#211936']
 const names = ['Rosa','Amarelo','Menta','Azul','Lilás','Roxo escuro']
 
@@ -163,7 +163,7 @@ export function Play({socket}:{socket:Socket}) {
     setMatch(emptyMatch)
     setRound(null)
     setCode(inviteCode())
-    go(inviteCode()?'join':'online')
+    go(inviteCode()?'join':'home')
   }
 
   function closePhone() {
@@ -229,14 +229,17 @@ export function Play({socket}:{socket:Socket}) {
     return ()=>{socket.off('cards:view',updateCards).off('stop:view',updateStop).off('alphabet:board',updateBoard).off('connect',online).off('disconnect',offline).off('room:players',setPlayers).off('room:expired',expired).off('room:match',setMatch).off('room:round',updateRound)}
   },[room,phone])
   useEffect(()=>{save('local',local)},[local])
-  function choose(mode:Page) {
+  function choose(mode:'local'|'create'|'join') {
     if (!me.name) return report('Digite seu nome para jogar.')
     save('profile',me)
-    go(mode)
+    report('')
+    if(mode==='create') void request('create')
+    else go(mode)
   }
   const back = <button className="back" disabled={busy} onClick={()=>{
-    if(page==='join' && inviteCode()){clearInvite();setCode('');go('home')}
-    else go(page==='join'?'online':'home')
+    if(page==='join' && inviteCode()){clearInvite();setCode('')}
+    report('')
+    go('home')
   }}>← Voltar</button>
   const starting=phone?round:page==='room'?(cards??stop??round):null
   const count=useCountdown(starting?.countdownUntil??0,offset)
@@ -284,9 +287,15 @@ export function Play({socket}:{socket:Socket}) {
   return <div className="panel">
     {page==='home' && <>
       <Editor value={profile} change={p=>{edit(p);report('')}}/>
-      <h2>Como vocês vão jogar?</h2>
-      <button className="choice" onClick={()=>choose('local')}><Phone/>Jogar em um único celular</button>
-      <button className="choice mint" onClick={()=>choose('online')}><Phone multiple/>Cada um no seu celular</button>
+      <section className="homeMode">
+        <h2><Phone/>Todos vão jogar em um único celular</h2>
+        <button className="choice" disabled={busy} onClick={()=>choose('local')}>Escolher jogo</button>
+      </section>
+      <section className="homeMode">
+        <h2><Phone multiple/>Cada um vai jogar no próprio celular</h2>
+        <button className="choice mint" disabled={busy} onClick={()=>choose('create')}>Criar sala</button>
+        <button className="choice mint" disabled={busy} onClick={()=>choose('join')}>Entrar em uma sala com código</button>
+      </section>
     </>}
     {page==='local' && <>
       <h2>Um único celular</h2>
@@ -311,12 +320,6 @@ export function Play({socket}:{socket:Socket}) {
         else setLocalMatch(next)
       }}/>
       {!localMatch.started && back}
-    </>}
-    {page==='online' && <>
-      <h2>Cada um no seu celular</h2>
-      <button className="choice" disabled={busy} onClick={()=>request('create')}>+ Criar nova sala</button>
-      <button className="choice mint" disabled={busy} onClick={()=>go('join')}>Entrar em uma sala →</button>
-      {back}
     </>}
     {page==='join' && <>
       <h2>{inviteCode()?'Convite para jogar':'Entrar em uma sala'}</h2>
