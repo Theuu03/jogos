@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {colors,identicalCommon,turnMs,type Face,type TableView,type Special,type Scene} from '../ultima-model.js'
+import type {Quality} from './Performance.js'
 import {Avatar} from './Avatar.js'
 import './ultima.css'
 import {feedback,sound} from './Sound.js'
@@ -27,7 +28,7 @@ function SymbolMark({value}:{value:Face['value']}){
   if(typeof value==='number'||value==='+4') return <>{value}</>
   return <svg className="blackMark" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[value]}/></svg>
 }
-function Card({face}:{face?:Face}){
+const Card=React.memo(function Card({face}:{face?:Face}){
   const gradient=React.useId()
   if(!face) return <span className="tile reverse" aria-hidden="true"><b>Última!</b></span>
   return <span className={'tile '+face.color} aria-hidden="true">
@@ -45,22 +46,25 @@ function Card({face}:{face?:Face}){
     </strong>
     <small><SymbolMark value={face.value}/></small>
   </span>
-}
+})
 type Flight={seat:number;face?:Face;delay:number}
-function purchases(before:TableView,r:TableView){
+function purchases(before:TableView,r:TableView,quality:Quality){
   const flights:Flight[]=[]
   if(before.id!==r.id || before.me!==r.me || before.rev>=r.rev) return flights
-  r.players.forEach((p,seat)=>{
-    const count=p.count-before.players[seat].count
+  const limit={eco:1,balanced:3,full:6}[quality]
+  const seats=r.players.map((_,i)=>i).sort((a,b)=>Number(b===r.me)-Number(a===r.me))
+  for(const seat of seats){
+    const count=Math.min(limit,r.players[seat].count-before.players[seat].count,limit*2-flights.length)
     for(let i=0;i<count;i++){
       const face=seat===r.me?r.hand[r.hand.length-count+i]:undefined
       flights.push({seat,face,delay:i*Math.min(110,550/Math.max(1,count-1))})
     }
-  })
+  }
   return flights
 }
 
-function DrawFlights({flights,done}:{flights:Flight[];done:()=>void}){
+function DrawFlights({flights,done,quality}:{flights:Flight[];done:()=>void;quality:Quality}){
+  const simple=quality==='eco'
   const layer=useRef<HTMLDivElement>(null)
   React.useLayoutEffect(()=>{
     const root=layer.current!
@@ -77,10 +81,12 @@ function DrawFlights({flights,done}:{flights:Flight[];done:()=>void}){
         row.scrollTo({left:row.scrollLeft+box.left-bounds.left+(box.width-bounds.width)/2,behavior:'instant'})
     }
     const animations:Animation[]=[]
-    const duration=720
+    const duration=simple?380:720
     const wait=table.querySelector('.sceneShade')?580:0
     const centerX=source.left+source.width/2, centerY=source.top+source.height/2
     const bounds=row.getBoundingClientRect()
+    const width=root.children[0].getBoundingClientRect().width
+    const height=root.children[0].getBoundingClientRect().height
     flights.forEach(({seat,face,delay},i)=>{
       const card=root.children[i] as HTMLElement
       const target=face?table.querySelector<HTMLElement>('[data-hand-card="'+face.id+'"]'):seatFor(seat)
@@ -91,48 +97,74 @@ function DrawFlights({flights,done}:{flights:Flight[];done:()=>void}){
       const dy=box.top+box.height/2-centerY
       const matrix=new DOMMatrix(getComputedStyle(target).transform)
       const angle=face?Math.atan2(matrix.b,matrix.a)*180/Math.PI:0
-      card.style.left=centerX-card.offsetWidth/2+'px'
-      card.style.top=centerY-card.offsetHeight/2+'px'
+      card.style.left=centerX-width/2+'px'
+      card.style.top=centerY-height/2+'px'
       const timing={duration,delay:wait+delay,fill:'backwards' as const}
-      animations.push(card.animate([
+      animations.push(card.animate(simple?[
+        {opacity:1,transform:'translate(0,0)'},
+        {opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale('+(face ? .9 : .2)+')'}
+      ]:[
         {opacity:0,transform:'translate(0,0) rotateX(18deg) scale(.96)',offset:0},
         {opacity:1,transform:'translate(0,-7px) scale(1)',offset:.06,easing:'ease-out'},
         {opacity:1,transform:'translate('+ (dx*.42+22)+'px,'+(dy*.37-22)+'px) rotate(9deg) scale('+(face?1.12:.8)+')',offset:.46,easing:'cubic-bezier(.26,.55,.3,1)'},
         {opacity:face?1:0,transform:'translate('+dx+'px,'+dy+'px) rotate('+angle+'deg) scale('+(face?1:.16)+')'}
       ],timing))
       if(face){
-        animations.push(card.firstElementChild!.animate([
+        if(!simple) animations.push(card.firstElementChild!.animate([
           {transform:'rotateY(0deg)',offset:.1},
           {transform:'rotateY(180deg)',offset:.79}, {transform:'rotateY(180deg)'}
         ],{...timing,easing:'ease-in-out'}))
         animations.push(target.animate([{opacity:0},{opacity:0}],{duration:wait+delay+duration}))
-      }else if(!delay){
+      }else if(!simple && !delay){
         animations.push(target.animate([{boxShadow:'0 0 0 4px #ffdc47'},{boxShadow:'0 0 0 12px #ffdc4700'}],{duration:360,delay:wait+duration-120}))
       }
     })
     sound('card')
     const timer=setTimeout(done,wait+duration+Math.max(...flights.map(f=>f.delay))+20)
     return ()=>{clearTimeout(timer);animations.forEach(a=>a.cancel())}
-  },[flights,done])
+  },[flights,done,simple])
   return <div className="drawFlights" ref={layer} aria-hidden="true">
     {flights.map(({face},i)=><div className="drawFlight" key={i}><div>
-      <Card/>{face && <Card face={face}/>}
+      <Card/>{!simple && face && <Card face={face}/>}
     </div></div>)}
   </div>
 }
 
-function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number)=>void}){
+const HandFan=React.memo(function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number)=>void}){
   const [offset,setOffset]=useState(0)
+  const fan=useRef<HTMLDivElement>(null)
+  const [radius,setRadius]=useState(8)
+  React.useLayoutEffect(()=>{
+    const node=fan.current!
+    const measure=()=>{
+      const width=node.querySelector('button')?.offsetWidth
+      if(width) setRadius(Math.ceil(node.clientWidth/(width*.88))+2)
+    }
+    measure()
+    const observer=new ResizeObserver(measure)
+    observer.observe(node)
+    if(node.firstElementChild) observer.observe(node.firstElementChild)
+    return ()=>observer.disconnect()
+  },[hand.length])
+  const frame=useRef(0)
+  const pending=useRef(0)
+  useEffect(()=>()=>cancelAnimationFrame(frame.current),[])
   const drag=useRef<{id:number;x:number;start:number;step:number;moved:boolean}|null>(null)
   const wheel=useRef({time:0,delta:0})
   const center=index??Math.floor(hand.length/2)
+  const first=Math.max(0,center-radius)
   const clamp=(n:number)=>Math.max(0,Math.min(hand.length-1,n))
   function release(e:React.PointerEvent){
     if(drag.current?.id!==e.pointerId) return
+    if(frame.current){
+      cancelAnimationFrame(frame.current)
+      frame.current=0
+      select(Math.round(clamp(pending.current)))
+    }
     setOffset(0)
     drag.current=null
   }
-  return <div className="handScroll" role="group" aria-label="Sua mão"
+  return <div ref={fan} className="handScroll" role="group" aria-label="Sua mão"
     data-dragging={offset!==0}
     onPointerDown={e=>{
       if(!e.isPrimary||e.button!==0||!hand.length) return
@@ -148,9 +180,13 @@ function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number
       if(!d.moved && Math.abs(dx)<5) return
       if(!d.moved) e.currentTarget.setPointerCapture(e.pointerId)
       d.moved=true
-      const position=clamp(d.start+dx/d.step)
-      select(Math.round(position))
-      setOffset(position-Math.round(position))
+      pending.current=clamp(d.start+dx/d.step)
+      if(!frame.current) frame.current=requestAnimationFrame(()=>{
+        frame.current=0
+        const position=pending.current
+        select(Math.round(position))
+        setOffset(position-Math.round(position))
+      })
     }}
     onPointerUp={release} onPointerCancel={release} onLostPointerCapture={e=>{
       if(e.target===e.currentTarget) release(e)
@@ -167,7 +203,8 @@ function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number
         w.delta=0
       }
     }}>
-    {hand.map((c,i)=>{
+    {hand.slice(first,center+radius+1).map((c,n)=>{
+      const i=first+n
       const distance=i-center-offset
       const arc=Math.min(5,Math.abs(distance))
       const spread=index===undefined?0:Math.max(-1,Math.min(1,distance))
@@ -184,17 +221,17 @@ function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number
           e.preventDefault()
           const next=clamp(i+(e.key==='ArrowLeft'?-1:1))
           select(next)
-          e.currentTarget.parentElement!.querySelectorAll('button')[next].focus({preventScroll:true})
+          e.currentTarget.parentElement!.querySelectorAll('button')[next-first].focus({preventScroll:true})
         }}><Card face={c}/></button>
     })}
   </div>
-}
-type Props={r:TableView;leader:boolean;busy:boolean;connected:boolean;offset:number;error:string;send:(action:string,value?:unknown)=>void}
-export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
+})
+type Props={quality?:Quality;r:TableView;leader:boolean;busy:boolean;connected:boolean;offset:number;error:string;send:(action:string,value?:unknown)=>void}
+export function Ultima({quality='eco',r,leader,busy,connected,offset,error,send}:Props){
   const previous=useRef(r)
   const [flights,setFlights]=useState<Flight[]>([])
   const finishDraw=React.useCallback(()=>setFlights([]),[])
-  const [clock,setClock]=useState(Date.now)
+  const [,refresh]=useState(0)
   const [selected,select]=useState<number>()
   const [dialog,show]=useState<'buy'|'menu'|'details'|'history'|'played'>()
   const [entry,setEntry]=useState<number>()
@@ -203,12 +240,8 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
   const index=selected===undefined||!r.hand.length?undefined:Math.min(selected,r.hand.length-1)
   const chosen=index===undefined?undefined:r.hand[index]
   const details=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{
-    const timer=setInterval(()=>setClock(Date.now()),100)
-    return ()=>clearInterval(timer)
-  },[])
   React.useLayoutEffect(()=>{
-    const batch=purchases(previous.current,r)
+    const batch=purchases(previous.current,r,quality)
     previous.current=r
     select(batch.some(f=>f.face)?r.hand.length-1:index)
     if(batch.length && !document.hidden && typeof Element.prototype.animate==='function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -220,10 +253,19 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
     if(dialog==='details'||dialog==='history'||dialog==='played') details.current?.showModal()
     else details.current?.close()
   },[dialog])
-  const now=clock+offset
+  const now=Date.now()+offset
   const readyAt=r.readyAt??0
   const paused=now<readyAt
   const seconds=Math.max(0,Math.ceil((r.deadline-Math.max(readyAt,now))/1000))
+  // Acorda apenas quando muda o segundo exibido ou termina uma etapa.
+  const nextChange=Math.min(...[readyAt,r.scene?.until,r.notice?.until,
+    !paused && seconds>0?r.deadline-(seconds-1)*1000:undefined
+  ].filter((t):t is number=>t!==undefined && t>now))
+  useEffect(()=>{
+    if(!Number.isFinite(nextChange)) return
+    const timer=setTimeout(()=>refresh(n=>n+1),Math.max(1,nextChange-offset-Date.now()+1))
+    return ()=>clearTimeout(timer)
+  },[nextChange,offset])
   const color=r.phase==='color'
   const picking=r.phase==='target'||r.phase==='link'
   const actor=color||picking?r.picker:r.turn
@@ -273,12 +315,12 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
     row.scrollTo({left:left+(seat.offsetWidth-row.clientWidth)/2,
       behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
   },[actor,readyAt,!!scene,flights.length])
-  const overlay=scene?<Impact key={scene.until} {...scene} last={r.last?.until===scene.until && scene.title!=='Última!'?r.last.name:undefined}/>:
+  const overlay=scene?<Impact rays={quality==='full'?12:quality==='balanced'?6:0} key={scene.until} {...scene} last={r.last?.until===scene.until && scene.title!=='Última!'?r.last.name:undefined}/>:
     cue && mine?<div className="turnCue" role="status"><b>Sua vez!</b></div>:null
   const info=dialog==='details'||dialog==='history'||dialog==='played'
   const notice=r.notice && now<r.notice.until?r.notice.text:''
   const modal=dialog==='buy'||dialog==='menu'||choosing||final||((color||picking)&&mine)
-  return <div className={'ultima'+(mine&&!scene&&(active||color||picking)?' myTurn':'')}>
+  return <div data-quality={quality} className={'ultima'+(mine&&!scene&&(active||color||picking)?' myTurn':'')}>
     <div className="utWrap" inert={modal||paused}>
       <div className="utHeader">
         <button aria-label="Opções da partida" onClick={()=>show('menu')}>☰</button>
@@ -324,7 +366,7 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
         </div>
       </div>
     </div>
-    {flights.length>0 && <DrawFlights flights={flights} done={finishDraw}/>}
+    {flights.length>0 && <DrawFlights quality={quality} flights={flights} done={finishDraw}/>}
     <dialog className="faceInfo" ref={details} aria-label={dialog==='history'?'Histórico de jogadas':'Detalhes da carta'} onCancel={()=>show(undefined)}>
       {dialog==='history' && <>
         <h2>Histórico de jogadas</h2>
@@ -402,9 +444,9 @@ function PickPlayers({r,seconds,disabled,send}:{r:TableView;seconds:number;disab
     {link && <button className="choice mint" disabled={disabled||selected.length!==2} onClick={()=>send('pick',selected)}>Conectar · {selected.length}/2</button>}
   </>
 }
-function Impact({title,text,effect,color,last}:Scene & {last?:string}){
+function Impact({title,text,effect,color,last,rays}:Scene & {last?:string;rays:number}){
   return <div className="sceneShade"><div className={'wildImpact '+(color??'')} role="status">
-    <div aria-hidden="true">{Array.from({length:12},(_,i)=><span key={i} style={{transform:'rotate('+i*30+'deg)'}}/>)}</div>
+    <div aria-hidden="true">{Array.from({length:rays},(_,i)=><span key={i} style={{transform:'rotate('+i*360/rays+'deg)'}}/>)}</div>
     {effect==='+4'?<svg className="impactMark" viewBox="0 0 146 98" role="img" aria-label="+4">
       <path d="M24 20H42V40H61V58H42V78H24V58H5V40H24Z M105 5H128V51H139V68H128V84H107V68H70V51Z M92 51H107V30Z"
         fill="var(--yellow)" fillRule="evenodd" stroke="var(--ink)" strokeWidth="7" strokeLinejoin="round" paintOrder="stroke fill"/>

@@ -230,3 +230,24 @@ body:has(.ultima) { overflow:hidden }
 .drawFlight>div { width:100%; height:100%; transform-style:preserve-3d }
 .drawFlight .tile { position:absolute; inset:0; backface-visibility:hidden; animation:none }
 .drawFlight .tile:not(.reverse) { transform:rotateY(180deg) }
+
+.utPerformance { display:grid; gap:8px; padding:12px; background:#eee8ff; border:2px solid; border-radius:14px; text-align:left }
+.utPerformance select { font:inherit; color:inherit; padding:8px; background:var(--paper); border:2px solid; border-radius:10px; width:100% }
+.utPerformance small { line-height:1.4 }
+.ultima[data-quality=eco].myTurn::after { animation:none; box-shadow:inset 0 0 0 5px #fff87b }
+.ultima[data-quality=balanced].myTurn::after { animation:none; box-shadow:inset 0 0 30px 7px #fff87b }
+@media(prefers-reduced-motion:no-preference){
+  .ultima[data-quality=balanced].myTurn::after { animation:utSoftGlow 1.6s ease-in-out infinite alternate }
+  .ultima[data-quality=eco] .wildImpact { animation:utSimpleScene .18s ease-out }
+}
+@keyframes utSoftGlow { from { opacity:.42 } to { opacity:1 } }
+@keyframes utSimpleScene { from { opacity:0; transform:translateY(6px) } }
+.ultima:not([data-quality=full]) :is(.discard,.buyStack,.impactMark) { filter:none }
+.ultima:not([data-quality=full]) .piles::before { box-shadow:inset 0 0 0 5px #b999ff,0 6px #563b92 }
+.ultima[data-quality=balanced] .tile { box-shadow:inset 0 0 0 3px var(--paper),0 3px var(--ink) }
+.ultima[data-quality=eco] .tile { box-shadow:none; animation:none }
+.ultima[data-quality=eco] :is(.buyStack,.handScroll button,.drawFlight) { perspective:none }
+.ultima[data-quality=eco] .drawFlight>div { transform-style:flat }
+.ultima[data-quality=eco] :is(.utHeader h2,.hot,.cutNow,.struck .buyStack,.seat.announceSeat) { animation:none }
+.ultima[data-quality=eco] .handScroll button[aria-pressed=true] { box-shadow:none }
+.matchDialog { max-height:90dvh; overflow:auto }

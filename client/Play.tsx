@@ -13,6 +13,7 @@ import type {ChatMessage} from '../chat.js'
 import { changeMatch, emptyMatch } from '../games.js'
 import { AlphabetGame } from './Alphabet.js'
 import {StopGame} from './StopGame.js'
+import {useQuality} from './Performance.js'
 import {Ultima} from './Ultima.js'
 import type {TableView} from '../ultima-model.js'
 import type {StopView} from '../stop-model.js'
@@ -167,6 +168,7 @@ export function Play({socket}:{socket:Socket}) {
   const [board,setBoard]=useState<Alphabet|null>(null)
   const [stop,setStop]=useState<StopView|null>(null)
   const [chain,setChain]=useState<Chain|null>(null)
+  const graphics=useQuality()
   const [cards,setCards]=useState<TableView|null>(null)
   const [offset,setOffset]=useState(0)
   const [round,setRound] = useState<RoundView|null>(null)
@@ -300,7 +302,7 @@ export function Play({socket}:{socket:Socket}) {
   const leave=()=>connected?void request('leave'):reset()
   return <>
     {content()}
-    {playing && <MatchControls code={room?.code} busy={busy} leave={phone?undefined:leave}
+    {playing && <MatchControls graphics={cards?graphics:undefined} code={room?.code} busy={busy} leave={phone?undefined:leave}
       finish={phone?()=>connected?void request('phone',undefined,'finish'):closePhone():
         leader?.me?()=>void request('finish'):undefined}/>}
     {page==='room' && room && chat?.code===room.code && myId &&
@@ -314,7 +316,7 @@ export function Play({socket}:{socket:Socket}) {
   if(page==='room' && chain && leader) return <Corrente key={chain.id} r={chain} me={myId} leader={!!leader.me}
     connected={connected} busy={busy} offset={offset} error={error}
     send={(action,value)=>action==='finish'?request(action):request('play',undefined,action,value)}/>
-  if(page==='room' && cards && leader) return <Ultima key={cards.id} r={cards} leader={!!leader.me} busy={busy}
+  if(page==='room' && cards && leader) return <Ultima quality={graphics.quality} key={cards.id} r={cards} leader={!!leader.me} busy={busy}
     connected={connected} offset={offset} error={error}
     send={(action,value)=>action==='finish'?request(action):request('play',undefined,action,value)}/>
   if(page==='room' && stop && leader) return <StopGame key={stop.id} r={stop} socket={socket}

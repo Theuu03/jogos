@@ -1,11 +1,13 @@
 import React,{useRef,useState} from 'react'
+import {Performance,type useQuality} from './Performance.js'
 import {SoundToggle,VibrationToggle} from './Sound.js'
 
 type Props={
+  graphics?:ReturnType<typeof useQuality>
   code?:string; lobby?:boolean; busy:boolean
   leave?:()=>void; finish?:()=>void
 }
-export function MatchControls({code,lobby,busy,leave,finish}:Props){
+export function MatchControls({graphics,code,lobby,busy,leave,finish}:Props){
   const panel=useRef<HTMLDialogElement>(null)
   const [mode,setMode]=useState<'settings'|'leave'|'finish'>('settings')
   function show(next:typeof mode){
@@ -33,6 +35,7 @@ export function MatchControls({code,lobby,busy,leave,finish}:Props){
         <h2>Configurações</h2>
         <SoundToggle/>
         <VibrationToggle/>
+        {graphics && <Performance {...graphics}/>}
         {finish && leave && <button className="back" onClick={()=>setMode('finish')}>Encerrar para todos</button>}
       </>:<>
         <h2>{mode==='leave'?'Sair da sala?':leave?'Encerrar para todos?':'Encerrar a partida?'}</h2>
