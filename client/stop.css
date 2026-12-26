@@ -11,6 +11,33 @@
 .options form button { font-size:24px; background:var(--yellow) }
 .options p,.waiting .options p { font-size:13px; margin:10px 0 0; padding:0 }
 .options button:disabled { cursor:default; transform:none }
+.options form.stopTimers { display:grid; grid-template-columns:100%; gap:12px }
+.stopTimers div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center }
+.stopTimers label { grid-column:1/-1; font-size:15px }
+.stopTimers input,.options .stopTimers button { width:100%; min-width:0; padding:8px; font-size:15px; border:2px solid; border-radius:12px }
+.stopTimers input { background:white; color:var(--ink); font-weight:800 }
+.options .stopTimers button[type=button] { background:var(--paper); font-size:13px; box-shadow:none }
+.stopIntro { display:grid; justify-items:center; gap:30px; padding:clamp(20px,7vh,64px) 0; overflow:hidden }
+.stopIntro h2 { font-size:clamp(21px,6vw,32px); margin:0 }
+.stopIntro span,.stopIntro strong {
+  display:grid; place-items:center; width:clamp(96px,33vw,145px); aspect-ratio:1;
+  font:1000 clamp(68px,22vw,100px)/1 "Arial Black",sans-serif; border:4px solid;
+  border-radius:24% 17%; box-shadow:5px 7px var(--ink); background:var(--lilac)
+}
+.stopIntro strong { background:var(--yellow); rotate:-5deg; position:relative; isolation:isolate }
+@media(prefers-reduced-motion:no-preference){
+  .stopIntro h2 { animation:stopTitle .55s ease-out }
+  .stopIntro span { animation:stopShake .55s ease-in-out alternate infinite }
+  .stopIntro strong { animation:stopLetter .65s ease-out }
+  .stopIntro strong::after {
+    content:""; position:absolute; inset:-12%; border:6px dashed var(--pink);
+    border-radius:50%; opacity:0; animation:stopRing .75s .15s ease-out
+  }
+  @keyframes stopTitle { from { opacity:0; translate:0 18px } }
+  @keyframes stopShake { from { rotate:-9deg; scale:.91 } to { rotate:9deg; scale:1.04 } }
+  @keyframes stopLetter { from { scale:.25; rotate:38deg } 55% { scale:1.12; rotate:-12deg } 78% { scale:.95 } }
+  @keyframes stopRing { from { opacity:1; scale:1 } to { opacity:0; scale:1.65; rotate:30deg } }
+}
 body:has(.stopGame) { overflow:hidden }
 #root:has(.stopGame) header,#root:has(.stopGame) h1,#root:has(.stopGame)::after { display:none }
 .stopGame { position:fixed; inset:0; display:grid; justify-items:center; align-items:center; padding:12px 12px max(15px,env(safe-area-inset-bottom)); height:100dvh }

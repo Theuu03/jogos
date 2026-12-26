@@ -4,6 +4,33 @@ import {drawStop,phaseAt,stopView,stopMove,award} from './dist/stop.js'
 import {defaultStop} from './dist/stop-model.js'
 
 const make=()=>drawStop(['Ana','Bia','Caio'].map(id=>({id,name:id,color:'#aa00ff'})),{...defaultStop,letters:['A']})
+test('Sorteio oculta a letra e não consome o tempo da ficha',()=>{
+  const r=make()
+  assert.equal(defaultStop.letters.join(''),'ABCDEFGHIJLMNOPRSTUV')
+  assert.equal(stopView(r,'Ana',r.starts-1801).letter,'')
+  assert.equal(stopView(r,'Bia',r.starts-1800).letter,'A')
+  assert.equal(phaseAt(r,r.starts-1).phase,'intro')
+  assert.throws(()=>stopMove(r,'Ana',{id:r.id,action:'draft',answers:Array(5).fill('Arara')},r.starts-1))
+  assert.equal(phaseAt(r,r.starts).deadline,r.starts+90000)
+})
+test('Tempos personalizados e reativação de letra',()=>{
+  const config={...defaultStop,letters:['Q'],duration:30,minimum:4}
+  const players=make().players
+  for(const opt of [{minimum:30},{duration:0},{minimum:-1},{duration:1.5}]){
+    assert.throws(()=>drawStop(players,{...config,...opt}))
+  }
+  const r=drawStop(players,config)
+  for(const p of players){
+    const v=stopView(r,p.id,r.starts)
+    assert.equal(v.letter,'Q')
+    assert.equal(v.unlocks,r.starts+4000)
+    assert.equal(v.ends,r.starts+30000)
+  }
+  const m={id:r.id,action:'close',answers:Array(5).fill('')}
+  assert.throws(()=>stopMove(r,'Ana',m,r.starts+3999))
+  stopMove(r,'Ana',m,r.starts+4000)
+  assert.equal(phaseAt(r,r.starts+30000).phase,'closed')
+})
 test('Maioria, empates e abstenções',()=>{
   assert.equal(award([],1),0)
   assert.equal(award([true,false],1),0)
@@ -30,11 +57,11 @@ test('Todos podem avaliar uma resposta compartilhada por toda a sala',()=>{
   for(const p of r.players) stopMove(r,p.id,{id:r.id,action:'confirm',index:0,votes:[true]},t)
   assert.equal(stopView(r,'Ana',t).groups[0].points,5)
 })
-test('Stop aos 60s, validade de todas as categorias, captura do rascunho e bloqueio',()=>{
+test('Stop aos 10s, validade de todas as categorias, captura do rascunho e bloqueio',()=>{
   const r=make()
   const answers=['Ágata','Acre','Arroz','Anel','Amiga']
   const request={id:r.id,action:'stop',answers}
-  const t=r.starts+60000
+  const t=r.starts+10000
   assert.throws(()=>stopMove(r,'Ana',request,t-1))
   for(const invalid of ['A','a ','  ','Bia','A..','A9']){
     assert.throws(()=>stopMove(r,'Ana',{...request,answers:[...answers.slice(0,4),invalid]},t))

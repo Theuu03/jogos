@@ -2,12 +2,13 @@ import { randomInt, randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import { letters, type Contestant } from './alphabet-model.js'
 import { Invalid } from './impostor.js'
-import { canVote, complete, defaults, equivalent, type Group, type Score, type StopSettings, type StopAction, type StopView } from './stop-model.js'
+import { canVote, complete, defaults, defaultStop, introMs, revealMs, equivalent, type Group, type Score, type StopSettings, type StopAction, type StopView } from './stop-model.js'
 
 export type StopRound = {
   kind:'stop'; id:string; players:Contestant[]; categories:string[]; letter:string; starts:number
   closed?:number;reason?:string;requests:string[]; drafts:Record<string,string[]>
   voteEnds?:Record<number,number>
+  ends?:number; unlocks?:number
   ballots:Record<number,Record<string,boolean[]>>; revision:number; sealed:string[]
 }
 export function settings(data:StopSettings):StopSettings {
@@ -22,17 +23,25 @@ export function settings(data:StopSettings):StopSettings {
   const enabled=categories.filter(c=>data.enabled.includes(c))
   const allowed=letters.filter(l=>data.letters.includes(l))
   if(!enabled.length || !allowed.length) throw new Invalid('Mantenha pelo menos uma letra e uma categoria.')
-  return {categories,enabled,letters:allowed}
+  const {duration=defaultStop.duration,minimum=defaultStop.minimum}=data
+  if(!Number.isInteger(duration)||duration<1||duration>3600||!Number.isInteger(minimum)||minimum<0||minimum>=duration)
+    throw new Invalid('Use de 1 a 3600 segundos e um tempo mínimo entre zero e a duração da rodada, sem igualá-la.')
+  return {categories,enabled,letters:allowed,duration,minimum}
 }
 
 export function drawStop(roster:Contestant[],config:StopSettings,previous?:string):StopRound {
   if(roster.length<2) throw new Invalid('O Stop precisa de pelo menos duas pessoas.')
   const opts=settings(config)
   const pool=opts.letters.filter(l=>l!==previous || opts.letters.length===1)
-  return {kind:'stop',id:randomUUID(),letter:pool[randomInt(pool.length)],starts:Date.now(),
+  const starts=Date.now()+introMs
+  return {kind:'stop',id:randomUUID(),letter:pool[randomInt(pool.length)],starts,
+    ends:starts+opts.duration*1000,unlocks:starts+opts.minimum*1000,
     categories:opts.enabled,players:roster.map(({id,name,color})=>({id,name,color})),
     requests:[],drafts:{},ballots:{},revision:0,sealed:[]}
 }
+
+const endTime=(r:StopRound)=>r.ends??r.starts+defaultStop.duration*1000
+const unlockTime=(r:StopRound)=>r.unlocks??r.starts+defaultStop.minimum*1000
 
 export function award(votes:boolean[],authors:number):Score {
   if(votes.filter(Boolean).length*2<=votes.length) return 0
@@ -41,7 +50,8 @@ export function award(votes:boolean[],authors:number):Score {
 
 // A transição depende do relógio do servidor, inclusive após uma reconexão.
 export function phaseAt(r:StopRound,now:number):Pick<StopView,'phase'|'deadline'|'index'> {
-  const closed=r.closed??r.starts+90000
+  if(now<r.starts) return {phase:'intro',deadline:r.starts,index:-1}
+  const closed=r.closed??endTime(r)
   if(now<closed) return {phase:'write',deadline:closed,index:-1}
   const first=closed+2500
   if(now<first) return {phase:'closed',deadline:first,index:-1}
@@ -77,8 +87,8 @@ export function stopView(r:StopRound,id:string,now:number):StopView {
   const timing=phaseAt(r,now)
   const {phase,index}=timing
   const votes=r.ballots[index]??{}
-  const v:StopView={id:r.id,letter:r.letter,players:r.players,categories:r.categories,starts:r.starts,
-    ends:r.starts+90000,...timing,reason:phase==='write'?'':r.reason??'Tempo esgotado!',
+  const v:StopView={id:r.id,letter:now<r.starts-revealMs?'':r.letter,players:r.players,categories:r.categories,starts:r.starts,
+    ends:endTime(r),unlocks:unlockTime(r),...timing,reason:phase==='write'||phase==='intro'?'':r.reason??'Tempo esgotado!',
     closeVotes:r.requests.length,requested:r.requests.includes(id),confirmed:Object.keys(votes).length,voted:!!votes[id]}
   if(phase==='write') v.own=r.drafts[id]
   if(phase==='vote'||phase==='points') v.groups=groups(r,index,phase==='points')
@@ -100,7 +110,7 @@ export function stopMove(r:StopRound,id:string,m:StopAction,now:number) {
     const answers=m.answers
     if(!Array.isArray(answers)||answers.length!==r.categories.length||
         answers.some(s=>typeof s!=='string'||s.length>60)) throw new Invalid('Respostas inválidas.')
-    if(m.action!=='draft' && now<r.starts+60000) throw new Invalid('Aguarde o primeiro minuto.')
+    if(m.action!=='draft' && now<unlockTime(r)) throw new Invalid('Aguarde o tempo mínimo para pedir Stop.')
     if(seal) r.sealed.push(id)
     if(m.action==='stop') {
       if(!answers.every(text=>complete(text,r.letter))) throw new Invalid('Complete todas as categorias com a letra '+r.letter+'.')

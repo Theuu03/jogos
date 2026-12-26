@@ -35,7 +35,7 @@ test('Stop online: configuração, privacidade, unanimidade, votos e placar',{ti
   await all(s=>s.match?.settings)
   const defaults=a.match.settings
   assert.equal(defaults.categories.length,5)
-  const settings={categories:[...defaults.categories,'Personalizada'],enabled:['Personalizada'],letters:['A']}
+  const settings={...defaults,categories:[...defaults.categories,'Personalizada'],enabled:['Personalizada'],letters:['A']}
   assert.ok((await b.room('configure',{settings})).error)
   assert.ok((await a.room('configure',{settings:{...settings,letters:[]}})).error)
   assert.deepEqual((await a.room('configure',{settings})).settings,settings)
@@ -49,7 +49,7 @@ test('Stop online: configuração, privacidade, unanimidade, votos e placar',{ti
   await Promise.all([a.act('draft',['Água']),b.act('draft',['agua']),c.act('draft',['A'])])
   await until(()=>a.r.own?.[0]==='Água')
   assert.ok(!JSON.stringify(b.r).includes('Água'))
-  await delay(a.r.starts+60100-Date.now())
+  await delay(a.r.unlocks+100-Date.now())
   assert.ok((await c.act('stop',['A'])).error)
   assert.ok((await c.act('stop',['Bola'])).error)
   await a.act('close',['Água'])

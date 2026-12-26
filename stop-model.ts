@@ -1,13 +1,17 @@
 import { initial, letters, normalize, type Contestant } from './alphabet-model.js'
 
 export const defaults = ['Nome','CEP (cidade, estado, país)','Comida','Objeto','MSE']
-export type StopSettings = { categories:string[]; enabled:string[]; letters:string[] }
-export const defaultStop:StopSettings={categories:defaults,enabled:defaults,letters}
+export const categoryLabel=(name:string)=>name==='MSE'?'MSE (minha sogra é…)':name==='CEP'?'CEP (cidade, estado, país)':name
+export type StopSettings = { categories:string[]; enabled:string[]; letters:string[]; duration:number; minimum:number }
+export const defaultStop:StopSettings={categories:defaults,enabled:defaults,
+  letters:letters.filter(l=>!'QWYKZX'.includes(l)),duration:90,minimum:10}
+export const revealMs=1800
+export const introMs=2500+revealMs
 export type Score=0|5|10
 export type Group={text:string;authors:string[];points?:Score}
 export type StopView={
   id:string; players:Contestant[];letter:string;categories:string[]; starts:number; ends:number
-  phase:'write'|'closed'|'vote'|'points'|'final'; index:number; deadline:number
+  phase:'intro'|'write'|'closed'|'vote'|'points'|'final'; index:number; deadline:number; unlocks:number
   reason:string; closeVotes:number; requested:boolean; own?:string[]
   groups?:Group[];confirmed:number;voted:boolean; totals?:number[][]
 }

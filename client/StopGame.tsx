@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import type {Socket} from 'socket.io-client'
-import {canVote,complete,type StopAction,type StopView} from '../stop-model.js'
+import {canVote,complete,categoryLabel,type StopAction,type StopView} from '../stop-model.js'
 import {Avatar} from './Avatar.js'
 
 type Props={r:StopView;socket:Socket;me:string;leader:boolean;busy:boolean;connected:boolean
@@ -44,7 +44,7 @@ function Ranking({r}: {r:StopView}) {
     {ranking.map(p=><div key={p.id} className="person">
       <Avatar color={p.color}/><strong>{p.name}</strong><small>{p.points} pts</small>
     </div>)}
-    {r.categories.map((name,i)=><details key={name} className="detailsScore"><summary>{name}</summary>
+    {r.categories.map((name,i)=><details key={name} className="detailsScore"><summary>{categoryLabel(name)}</summary>
       {r.players.map((p,j)=><div className="row" key={p.id}>{p.name}<b>{r.totals![i][j]} pts</b></div>)}
     </details>)}
   </div>
@@ -63,7 +63,7 @@ export function StopGame({r,socket,me,connected,leader,offset,busy,error,command
   const touched=useRef(false)
   const now=time+delta
   const seconds=Math.max(0,Math.ceil((r.deadline-now)/1000))
-  const unlocked=now>=r.starts+60000
+  const unlocked=now>=r.unlocks
   const disabled=busy || sending || !connected || !seconds
   const all=values.every(v=>complete(v,r.letter))
   const vote=r.phase==='vote'||r.phase==='points'
@@ -119,16 +119,20 @@ export function StopGame({r,socket,me,connected,leader,offset,busy,error,command
       <div className="stopHead">
         <button aria-label="Opções da partida" onClick={()=>menu.current?.showModal()}>☰</button>
         <b>STOP!</b>
-        <strong>{final?'Fim':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')}</strong>
+        <strong>{final?'Fim':r.phase==='intro'?'Sorteio':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')}</strong>
       </div>
       {!connected && <p>Reconectando…</p>}
       {(error||message) && <p role="alert">{error||message}</p>}
+      {r.phase==='intro' && <div className="stopIntro" role="status">
+        <h2>A letra sorteada é…</h2>
+        {r.letter?<strong>{r.letter}</strong>:<span aria-hidden="true">?</span>}
+      </div>}
       {r.phase==='write' && <>
         <div className="prompt"><b>{r.letter}</b><div>Comece com {r.letter}<small>
-          {unlocked?'Complete tudo para pedir Stop!':'Stop e votação em '+Math.ceil((r.starts+60000-now)/1000)+'s'}
+          {unlocked?'Complete tudo para pedir Stop!':'Stop e votação em '+Math.ceil((r.unlocks-now)/1000)+'s'}
         </small></div></div>
         <div className="stopList">
-          {r.categories.map((name,i)=><label className="answer" key={name}>{name}
+          {r.categories.map((name,i)=><label className="answer" key={name}>{categoryLabel(name)}
             <input value={values[i]} type="text" maxLength={60} autoComplete="off" autoCorrect="off"
               readOnly={!seconds} spellCheck={false} placeholder={r.letter+'…'}
               className={!values[i]?'':complete(values[i],r.letter)?'good':'incomplete'}
@@ -161,7 +165,7 @@ export function StopGame({r,socket,me,connected,leader,offset,busy,error,command
       </>}
       {r.phase==='closed' && <div className="closeSplash"><h2>{r.reason}</h2><p>Vamos conferir as respostas!</p></div>}
       {vote && <>
-        <h2>{r.categories[r.index]}</h2>
+        <h2>{categoryLabel(r.categories[r.index])}</h2>
         <small>Categoria {r.index+1} de {r.categories.length} · Letra {r.letter}</small>
         <Ballot key={r.index} r={r} me={me} send={send} disabled={disabled}/>
       </>}
@@ -172,8 +176,8 @@ export function StopGame({r,socket,me,connected,leader,offset,busy,error,command
           <p>Aguardando o líder da sala.</p>}
       </>}
       <dialog ref={menu} className="scoreMenu">
-        <h2>Stop · Letra {r.letter}</h2>
-        <p>Após 1 minuto, complete todas as respostas para pedir Stop ou vote para encerrar. A votação precisa ser unânime. A rodada termina em 90 segundos.</p>
+        <h2>Stop{r.letter && ' · Letra '+r.letter}</h2>
+        <p>Vocês têm {(r.ends-r.starts)/1000} s para responder. {r.unlocks===r.starts?'Desde o início': 'Após '+(r.unlocks-r.starts)/1000+' s'}, quem completou a ficha pode pedir Stop. Todos podem votar para encerrar por unanimidade.</p>
         <p>Vocês têm 10 segundos por categoria. Só os votos confirmados contam. Respostas aprovadas valem 10 pontos se forem únicas ou 5 por pessoa se forem repetidas.</p>
         <button className="choice mint" onClick={()=>menu.current?.close()}>Fechar</button>
         <button className="back" onClick={()=>{
