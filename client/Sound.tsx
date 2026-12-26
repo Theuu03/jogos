@@ -71,7 +71,11 @@ export function sound(effect:Effect){
     noise.start()
   }
   switch(effect){
-    case 'tap':tone(640,320,.065,.07);break
+    case 'tap':
+      // Um toque curto, com um harmônico leve para aparecer no alto-falante do celular.
+      tone(530,365,.085,.052)
+      tone(1060,730,.038,.012)
+      break
     case 'slide':
       if(now-lastSlide<.065) return
       lastSlide=now
@@ -96,21 +100,29 @@ export function useInteractionSounds(){
   useEffect(()=>{
     function click(e:MouseEvent){
       if(!(e.target instanceof Element)) return
-      const target=e.target.closest('button,summary,a,input[type=checkbox]')
-      if(!target||target.matches(':disabled,.soundToggle,.handScroll button')) return
+      const target=e.target.closest('button,summary,a[href],input[type=checkbox],input[type=color],[role=button]')
+      if(!target||target.matches(':disabled,[aria-disabled=true],[data-sound-control],.handScroll button')) return
       unlock()
       sound('tap')
+    }
+    function change(e:Event){
+      if(e.target instanceof HTMLSelectElement && !e.target.disabled){
+        unlock()
+        sound('tap')
+      }
     }
     function visibility(){
       if(volume) volume.gain.value=enabled&&!document.hidden?1:0
       if(!document.hidden && context) unlock()
     }
     document.addEventListener('click',click,true)
+    document.addEventListener('change',change,true)
     document.addEventListener('pointerdown',unlock,true)
     document.addEventListener('keydown',unlock,true)
     document.addEventListener('visibilitychange',visibility)
     return ()=>{
       document.removeEventListener('click',click,true)
+      document.removeEventListener('change',change,true)
       document.removeEventListener('pointerdown',unlock,true)
       document.removeEventListener('keydown',unlock,true)
       document.removeEventListener('visibilitychange',visibility)
@@ -121,13 +133,13 @@ export function useInteractionSounds(){
 export function SoundToggle(){
   const on=useSyncExternalStore(subscribe,()=>enabled)
   const label=on?'Desativar sons':'Ativar sons'
-  return <button type="button" className="soundToggle" aria-label={label} title={label} aria-pressed={on}
+  return <button type="button" className="soundToggle" data-sound-control aria-label={label} title={label} aria-pressed={on}
     onClick={()=>{
       enabled=!enabled
       try{localStorage.setItem(key,enabled?'on':'off')}catch{}
       if(volume) volume.gain.value=enabled?1:0
       listeners.forEach(update=>update())
-      if(enabled){unlock();sound('turn')}
+      if(enabled){unlock();sound('tap')}
     }}>
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3 9h4l5-5v16l-5-5H3Z"/>
