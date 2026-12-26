@@ -1,4 +1,5 @@
 import { Play } from './Play.js'
+import {useInteractionSounds} from './Sound.js'
 import { Art } from './Art.js'
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -7,6 +8,7 @@ import './style.css'
 
 const socket = io({ autoConnect: false, path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'] })
 function Lobby() {
+  useInteractionSounds()
   const [online, presence] = useState(0)
   const [api, setApi] = useState<boolean>()
   const [db, setDb] = useState<boolean>()

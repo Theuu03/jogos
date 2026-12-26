@@ -431,7 +431,15 @@ export function attachRooms(io: Server, pool: pg.Pool, catalog = games, generate
         ack({error:error instanceof Invalid?error.message:'Não foi possível enviar a mensagem.'})
       }finally{socket.data.chatBusy=false}
     })
-    socket.on('disconnect', ()=>remove(socket))
+    socket.on('disconnect',reason=>{
+      const member=members.get(socket)
+      remove(socket)
+      if(!member || reason!=='client namespace disconnect') return
+      if([...members.values()].some(m=>m.token===member.token)) return
+      // Mantém 12 s para recarregar a aba. A reserva de convite continua válida.
+      void pool.query(`UPDATE app_jogos.players SET seen=least(seen,now()-interval '33 seconds')
+        WHERE token=$1 AND NOT removed`,[member.token]).catch(()=>console.error('Falha ao atualizar presença'))
+    })
     socket.on('alphabet:time',ack=>{if(typeof ack==='function') ack(Date.now())})
     socket.on('stop:move',async(input:StopAction,ack)=>{
       if(typeof ack!=='function') return

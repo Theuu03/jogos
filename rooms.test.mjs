@@ -4,6 +4,27 @@ import { io } from 'socket.io-client'
 import { once } from 'node:events'
 
 const url = process.env.TEST_URL || 'http://127.0.0.1:3000'
+test('Fechamento da aba permite recarga rápida e libera a vaga sem retorno',{timeout:35000},async t=>{
+  async function connect(){
+    const s=io(url,{path:'/api/socket-io',addTrailingSlash:false,transports:['websocket'],forceNew:true})
+    t.after(()=>s.close())
+    await once(s,'connect')
+    s.room=(action,data)=>s.timeout(7000).emitWithAck('room',action,data)
+    return s
+  }
+  const host=await connect(),guest=await connect()
+  const session=await host.room('create',{name:'Ana',color:'#ffaa22'})
+  await guest.room('join',{name:'Bia',color:'#55dd77',code:session.code})
+  host.disconnect()
+  const back=await connect()
+  assert.equal((await back.room('resume',session)).token,session.token)
+  const alone=new Promise(resolve=>guest.on('room:players',p=>{
+    if(p.length===1 && p[0].me && p[0].leader) resolve(true)
+  }))
+  back.disconnect()
+  assert.ok(await Promise.race([alone,new Promise(resolve=>setTimeout(()=>resolve(false),19000).unref())]))
+  await guest.room('leave')
+})
 test('Convite mantém a vaga e a liderança durante a troca de aplicativo',{timeout:80000},async t=>{
   async function connect(){
     const s=io(url,{path:'/api/socket-io',addTrailingSlash:false,transports:['websocket'],forceNew:true})

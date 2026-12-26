@@ -32,6 +32,28 @@ button:hover { transform:translateY(-3px) rotate(-2deg) }
 button:active { transform:translateY(3px); box-shadow:none }
 button:focus-visible { outline:4px solid white; outline-offset:5px }
 button svg { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:2.4 }
+.soundToggle { background:var(--paper); padding:8px; border-radius:22px; font-size:16px }
+.soundToggle[aria-pressed=true] { background:var(--mint) }
+.lobbyTitle,.matchTools,.lobbyTools { display:flex; align-items:center; gap:10px }
+.lobbyTitle { justify-content:space-between }
+.matchTools {
+  position:fixed; top:0; left:0; right:0; z-index:16; background:var(--lilac);
+  padding:5px max(12px,calc(50vw - 440px)) 7px; height:52px
+}
+.matchTools strong { margin-right:auto; font-weight:900; font-size:16px; letter-spacing:.5px }
+.matchTools button,.lobbyTools button { width:40px; height:39px; border-radius:14px; border-width:2px; box-shadow:0 2px }
+.matchTools svg,.lobbyTools svg { width:21px; height:21px }
+.exitRoom { background:#ffb3c8 }
+.matchDialog[open] { display:grid; grid-template-columns:100%; gap:14px; text-align:center }
+.matchDialog button { width:100%; height:auto; font:inherit; padding:11px }
+.matchDialog .back { background:transparent }
+.matchDialog .back:first-child { order:1 }
+.matchDialog .confirmExit { background:var(--pink) }
+.matchDialog p { margin:0; line-height:1.45 }
+#root:has(.matchTools) header { display:none }
+#root:has(.matchTools) main { padding-top:60px }
+#root:has(.matchTools) .ultima { top:52px }
+#root:has(.matchTools) :is(.alphabet,.stopGame) { padding-top:56px }
 .status { border-radius:40px; padding:10px 16px; font-weight:800 }
 i { width:13px; height:13px; background:var(--pink); border:2px solid; border-radius:50% }
 .ok { background:var(--mint) }

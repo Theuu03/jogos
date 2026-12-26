@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { Socket } from 'socket.io-client'
 import { letters, initial, normalize, standings, reviewAt, approved, type Alphabet, type AlphabetAction } from '../alphabet-model.js'
+import {feedback,scoreFeedback,sound} from './Sound.js'
 import { Avatar } from './Avatar.js'
 import './alphabet.css'
 
 type Props = {
   board:Alphabet; socket:Socket; me:string; leader:boolean; busy:boolean
-  connected:boolean; offset:number; error:string; command:(action:'again'|'finish'|'leave')=>void
+  connected:boolean; offset:number; error:string; command:(action:'again'|'finish')=>void
 }
 
 export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,error,command}:Props) {
@@ -52,6 +53,17 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
   const step=seconds===0?reviewAt(r,now):undefined
   const author=step && r.players.find(p=>p.id===step.entry.player)
   const finished=seconds===0 && !step
+  const beat=Math.max(0,countdown)
+  const priorBeat=useRef(beat)
+  useEffect(()=>{
+    if(beat) sound('tick')
+    else if(priorBeat.current) feedback('go')
+    priorBeat.current=beat
+  },[beat])
+  useEffect(()=>{
+    if(finished) scoreFeedback(ranking.map(p=>p.points),ranking.findIndex(p=>p.id===me))
+    else if(step) sound(step.index===0?'stop':'flip')
+  },[finished,step?.index])
   const verdict=step?.result ? (approved(r,step.entry)?'accepted':'rejected') : undefined
   const accepted=verdict==='accepted'
   useEffect(()=>{if(seconds===0) menu.current?.close()},[seconds===0])
@@ -190,9 +202,6 @@ export function AlphabetGame({board:r,socket,me,leader,busy,connected,offset,err
         <h2>Placar</h2>{scores}
         <p>Use “Vale?” para votar contra. Durante a rodada, a palavra só sai se todos os outros votarem contra. Na revisão final, os votos anteriores contam. Só a maioria contra tira o ponto. Quem escreveu não vota.</p>
         <button className="choice mint" onClick={()=>menu.current?.close()}>Fechar</button>
-        <button className="back" disabled={busy} onClick={()=>{
-          if(confirm(leader?'Encerrar a partida para todos?':'Sair da sala?')) command(leader?'finish':'leave')
-        }}>{leader?'Encerrar partida':'Sair da sala'}</button>
       </dialog>
     </div>
   </div>

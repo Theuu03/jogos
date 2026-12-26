@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { RoundView } from '../impostor.js'
 import { Avatar } from './Avatar.js'
+import {feedback,sound} from './Sound.js'
 
 type Props = {
   round:RoundView; leader:boolean; busy:boolean
@@ -16,6 +17,10 @@ function Result({round:r,children}:{round:RoundView;children:React.ReactNode}) {
   },[step])
   const normalize = (s:string)=>s.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   const hit=normalize(r.word!)===normalize(r.guess!)
+  useEffect(()=>{
+    if(step===4) feedback((r.local?hit:hit===(r.spy===r.turn))?'win':'loss')
+    else sound(step%2?'reveal':'suspense')
+  },[step,hit])
   const dots = <span className="suspense" aria-hidden="true"><i/><i/><i/></span>
   return <><div className="answers" aria-live="polite">
     <p>A palavra era…</p>
@@ -37,7 +42,11 @@ export function Impostor({round:r,leader,busy,act}:Props) {
   const spy = r.spy===undefined?undefined:people[r.spy]
   const active = people.filter(p=>!p.out).length
   const canGuess = local || r.spy===turn
-  const end = phase==='result'||phase==='cancelled'
+  useEffect(()=>{
+    if(phase==='cards' && r.open && !covered) sound('flip')
+    if(phase==='verdict'||phase==='guess') sound('impact')
+    if(phase==='guess' && canGuess) feedback('turn')
+  },[phase,r.open,covered])
   useEffect(()=>{
     const protect = ()=>{ if(document.hidden) cover(true) }
     document.addEventListener('visibilitychange',protect)
@@ -157,7 +166,6 @@ export function Impostor({round:r,leader,busy,act}:Props) {
       </>}
       {phase==='result' && <Result round={r}>{endActions}</Result>}
       {phase==='cancelled' && <><h2>Rodada interrompida</h2><p>Um jogador saiu. Voltem ao lobby ou comecem uma nova partida.</p>{endActions}</>}
-      {!end && leader && <button className="back" disabled={busy} onClick={()=>setConfirm('finish')}>Encerrar partida</button>}
     </>}
   </section>
 }

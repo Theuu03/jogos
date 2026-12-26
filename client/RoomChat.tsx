@@ -2,6 +2,7 @@ import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {Socket} from 'socket.io-client'
 import type {ChatMessage} from '../chat.js'
 import './chat.css'
+import {sound} from './Sound.js'
 
 type Props={me:string;messages:ChatMessage[];socket:Socket;connected:boolean}
 const time=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'})
@@ -26,6 +27,13 @@ export function RoomChat({me,messages,socket,connected}:Props){
   const follow=useRef(true)
   const unread=messages.filter(m=>m.author!==me&&!read.has(m.id))
   const ownLast=messages.at(-1)?.author===me
+  const latest=messages.at(-1)
+  const previousId=useRef(latest?.id)
+  useEffect(()=>{
+    if(latest?.author && latest.author!==me && previousId.current!==undefined && latest.id>previousId.current)
+      sound('message')
+    previousId.current=latest?.id
+  },[latest?.id])
   function jump(id:number,highlight=false){
     const box=list.current
     const row=box?.querySelector<HTMLElement>('[data-message="'+id+'"]')

@@ -1,10 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react'
 import type {Socket} from 'socket.io-client'
 import {canVote,complete,categoryLabel,type StopAction,type StopView} from '../stop-model.js'
+import {scoreFeedback,sound} from './Sound.js'
 import {Avatar} from './Avatar.js'
 
 type Props={r:StopView;socket:Socket;me:string;leader:boolean;busy:boolean;connected:boolean
-  offset:number;error:string;command:(action:'again'|'finish'|'leave')=>void}
+  offset:number;error:string;command:(action:'again'|'finish')=>void}
 type Send=(m:Omit<StopAction,'id'>)=>void
 
 function Ballot({r,me,send,disabled}:{r:StopView;me:string;send:Send;disabled:boolean}) {
@@ -68,6 +69,14 @@ export function StopGame({r,socket,me,connected,leader,offset,busy,error,command
   const all=values.every(v=>complete(v,r.letter))
   const vote=r.phase==='vote'||r.phase==='points'
   const final=r.phase==='final'
+  useEffect(()=>{
+    if(r.phase==='intro' && r.letter) sound('reveal')
+    if(r.phase==='write') sound('go')
+    if(r.phase==='closed') sound('stop')
+    if(r.phase==='vote') sound('flip')
+    if(r.phase==='final' && r.totals) scoreFeedback(
+      r.players.map((_,i)=>r.totals!.reduce((sum,row)=>sum+row[i],0)),r.players.findIndex(p=>p.id===me))
+  },[r.phase,r.letter])
   useEffect(()=>{
     const id=setInterval(()=>tick(Date.now()),100)
     const viewport=window.visualViewport
@@ -180,9 +189,6 @@ export function StopGame({r,socket,me,connected,leader,offset,busy,error,command
         <p>Vocês têm {(r.ends-r.starts)/1000} s para responder. {r.unlocks===r.starts?'Desde o início': 'Após '+(r.unlocks-r.starts)/1000+' s'}, quem completou a ficha pode pedir Stop. Todos podem votar para encerrar por unanimidade.</p>
         <p>Vocês têm 10 segundos por categoria. Só os votos confirmados contam. Respostas aprovadas valem 10 pontos se forem únicas ou 5 por pessoa se forem repetidas.</p>
         <button className="choice mint" onClick={()=>menu.current?.close()}>Fechar</button>
-        <button className="back" onClick={()=>{
-          if(confirm(leader?'Cancelar a partida para todos?':'Sair da sala?'))command(leader?'finish':'leave')
-        }}>{leader?'Cancelar partida':'Sair da sala'}</button>
       </dialog>
     </section>
   </div>

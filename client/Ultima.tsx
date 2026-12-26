@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {colors,identicalCommon,turnMs,type Face,type TableView,type Special,type Scene} from '../ultima-model.js'
 import {Avatar} from './Avatar.js'
 import './ultima.css'
+import {feedback,sound} from './Sound.js'
 
 const descriptions:Record<Special,[string,string]>={
   '+4':['+4 · Compra forçada','O próximo jogador compra 4 e perde a vez ou joga outro +4 para passar a compra acumulada. Quem jogar o último +4 escolhe a cor depois da compra.'],
@@ -162,6 +163,23 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
   const problem=!connected?'Reconectando…':error
   const scene=r.scene && now<r.scene.until?r.scene:undefined
   const cue=paused && !scene && active
+  const playedCount=useRef(history.length)
+  useEffect(()=>{
+    if(!scene && history.length>playedCount.current) sound('card')
+    playedCount.current=history.length
+  },[history.length])
+  useEffect(()=>{
+    if(scene) sound(scene.effect?'impact':scene.color?'flip':'card')
+  },[scene?.until])
+  useEffect(()=>{
+    if(cue && mine) feedback('turn')
+    else if(!paused && mine && (color||picking)) feedback('turn')
+    else if(!paused && final){
+      const winner=r.winners[0]??r.players.findIndex((_,i)=>!r.left.includes(i))
+      feedback(winner===r.me?'win':'loss')
+    }else if(!paused && choosing) sound('reveal')
+  },[cue,mine,color,picking,paused,final,choosing])
+  useEffect(()=>{if(index!==undefined) sound('slide')},[index])
   const otherTurn=active && !mine && !scene
   const currentSeat=useRef<HTMLDivElement>(null)
   useEffect(()=>{
@@ -258,7 +276,6 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
         {r.cut && <p>Corte ativo. Fora da sua vez, use uma carta comum idêntica à última jogada para cortar. A ordem segue a partir de você.</p>}
         <p>Sobre uma compra forçada, jogue outro +4 ou compre e passe. Quem jogou o último +4 escolhe a cor.</p>
         <button className="choice mint" onClick={()=>show(undefined)}>Voltar à mesa</button>
-        <button className="back" onClick={()=>{if(confirm(leader?'Encerrar a partida para todos?':'Sair da sala?'))act(leader?'finish':'leave')}}>{leader?'Encerrar partida':'Sair da sala'}</button>
       </>:dialog==='buy'?<>
         <h2>Comprar {r.debt?r.debt+' cartas':'uma carta'}?</h2>
         <p>{r.debt?'Você passa a vez.':'Você continua jogando.'} · {seconds}s</p>
@@ -276,7 +293,7 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
         {final && !!r.left.length && <p>Saíram da mesa · {r.left.map(i=>r.players[i].name).join(', ')}</p>}
         {leader?<><button className="choice mint" disabled={busy||!connected} onClick={()=>act(final?'again':'continue')}>{final?'Jogar de novo':'Continuar a partida'}</button>
           <button className="choice" disabled={busy||!connected} onClick={()=>act(final?'finish':'end')}>{final?'Voltar ao lobby':'Encerrar e ver placar'}</button></>:
-          <><p>Aguardando o líder da sala.</p><button className="back" onClick={()=>act('leave')}>Sair da sala</button></>}
+          <p>Aguardando o líder da sala.</p>}
       </>}
     </section></div>}
   </div>

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import type {Socket} from 'socket.io-client'
 import { GamePicker } from './GamePicker.js'
 import {RoomChat} from './RoomChat.js'
+import {sound,feedback} from './Sound.js'
+import {MatchControls} from './MatchControls.js'
 import {Invite,inviteCode,clearInvite} from './Invite.js'
 import type {ChatMessage} from '../chat.js'
 import { changeMatch, emptyMatch } from '../games.js'
@@ -138,6 +140,14 @@ export function Play({socket}:{socket:Socket}) {
   const [extra,setExtra] = useState({name:'',color:colors[1]})
   const [busy,setBusy] = useState(false)
   const [connected,setConnected] = useState(socket.connected)
+  useEffect(()=>{
+    if(!room) return
+    function closing(e:PageTransitionEvent){
+      if(!e.persisted) socket.disconnect()
+    }
+    window.addEventListener('pagehide',closing)
+    return ()=>window.removeEventListener('pagehide',closing)
+  },[room,socket])
   const me = {...profile,name:profile.name.trim(),me:true}
   const go = (p:Page)=>{report('');setPage(p)}
   function reset() {
@@ -228,9 +238,20 @@ export function Play({socket}:{socket:Socket}) {
   }}>← Voltar</button>
   const starting=phone?round:page==='room'?(cards??stop??round):null
   const count=useCountdown(starting?.countdownUntil??0,offset)
+  const lastCount=React.useRef(0)
+  useEffect(()=>{
+    if(count>0) sound('tick')
+    else if(lastCount.current && starting) feedback('go')
+    lastCount.current=count
+  },[count,starting?.id])
   const myId=players.find(p=>p.me)?.id
+  const playing=!!phone || (page==='room' && !!room && (match.started || !!starting || !!board))
+  const leave=()=>connected?void request('leave'):reset()
   return <>
     {content()}
+    {playing && <MatchControls code={room?.code} busy={busy} leave={phone?undefined:leave}
+      finish={phone?()=>connected?void request('phone',undefined,'finish'):closePhone():
+        leader?.me?()=>void request('finish'):undefined}/>}
     {page==='room' && room && chat?.code===room.code && myId &&
       <RoomChat key={myId} me={myId} messages={chat.messages} socket={socket} connected={connected}/>}
   </>
@@ -241,7 +262,7 @@ export function Play({socket}:{socket:Socket}) {
   </div>
   if(page==='room' && cards && leader) return <Ultima key={cards.id} r={cards} leader={!!leader.me} busy={busy}
     connected={connected} offset={offset} error={error}
-    send={(action,value)=>action==='finish'||action==='leave'?request(action):request('play',undefined,action,value)}/>
+    send={(action,value)=>action==='finish'?request(action):request('play',undefined,action,value)}/>
   if(page==='room' && stop && leader) return <StopGame key={stop.id} r={stop} socket={socket}
     me={players.find(p=>p.me)?.id??''} leader={!!leader.me} busy={busy} connected={connected} offset={offset} error={error}
     command={action=>action==='again'?request('play',undefined,'again'):request(action)}/>
@@ -257,8 +278,6 @@ export function Play({socket}:{socket:Socket}) {
           else void request(phone?'phone':'play',undefined,move,value)
         }}/> : <p>Recuperando partida…</p>}
     {error && <p role="alert">{error}</p>}
-    {phone && (error || !connected) && <button className="back" onClick={closePhone}>Voltar ao lobby</button>}
-    {!phone && !leader?.me && <button className="back" onClick={()=>connected?request('leave'):reset()}>Sair da sala</button>}
   </div>
   return <div className="panel">
     {page==='home' && <>
@@ -309,7 +328,9 @@ export function Play({socket}:{socket:Socket}) {
       {back}
     </>}
     {page==='room' && room && <>
-      <h2>Código da sala</h2>
+      <div className="lobbyTitle"><h2>Código da sala</h2>
+        {!playing && <MatchControls lobby busy={busy} leave={leave}/>}
+      </div>
       <div className="code">{room.code}</div>
       {inviteCode() && inviteCode()!==room.code && <p>Você está em outra sala. Saia dela para abrir o convite da sala {inviteCode()}.</p>}
       {!match.started && <Invite code={room.code} socket={socket}/>}
@@ -320,7 +341,6 @@ export function Play({socket}:{socket:Socket}) {
         leader={leader.me?undefined:leader.name} busy={busy} send={request}
         configure={value=>request('configure',undefined,undefined,value)}/>}
       {error && connected && !players.length && <button className="choice" disabled={busy} onClick={()=>request('resume')}>Reconectar</button>}
-      <button className="back" disabled={busy} onClick={()=>connected?request('leave'):reset()}>Sair da sala</button>
     </>}
     {error && <p role="alert">{error}</p>}
   </div>
