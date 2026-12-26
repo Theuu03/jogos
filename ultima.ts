@@ -17,6 +17,7 @@ function mix(ids:number[]){
 }
 type Discard={id:number;angle:number}
 export type Cards=Table & {
+  history?:{actor:number;id:number}[]
   kind:'ultima'; players:Contestant[]; hands:number[][]; stock:number[]; pile:Discard[]
   bought:boolean; pendingFinish?:boolean
 }
@@ -56,6 +57,7 @@ export function tableView(r:Cards,id:string):TableView {
   const {rev,phase,turn,deadline,debt,picker,suit,winners,left,notice,last}=r
   return {id:r.id,rev,phase,turn,deadline,debt,picker,suit,winners,left,notice,last,me,impact:r.impact,
     direction:r.direction??1,links:r.links??[],
+    history:(r.history??[]).map(({actor,id})=>({actor,card:deck[id]})),
     players:r.players.map((p,i)=>({...p,count:r.hands[i].length})),
     hand:(r.hands[me]??[]).map(i=>deck[i]),remaining:r.stock.length,capacity:deck.length,
     pile:r.pile.slice(-5).map(({id,angle}):Played=>({card:deck[id],angle}))}
@@ -190,6 +192,8 @@ export function cardMove(r:Cards,id:string,leader:boolean,action:string,value:un
       }
       hand.splice(hand.indexOf(value),1)
       r.pile.push(discard(value))
+      r.history??=[]
+      r.history.push({actor,id:value})
       replenish(r)
       r.suit=undefined
       r.notice=undefined

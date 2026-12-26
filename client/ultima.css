@@ -40,8 +40,8 @@ body:has(.ultima) { overflow:hidden }
 .utHeader .hot { background:var(--pink) }
 .seats { overflow-x:auto; padding:4px 16px 8px; gap:8px; flex:none; scrollbar-width:thin }
 .seat { flex:none; padding:7px; border:2px solid; background:#f8f1ff; gap:6px; font-size:12px; border-radius:18px 13px; box-shadow:1px 3px }
-.seat:first-child,.handScroll button:first-child { margin-left:auto }
-.seat:last-child,.handScroll button:last-child { margin-right:auto }
+.seat:first-child { margin-left:auto }
+.seat:last-child { margin-right:auto }
 .seat.current { transform:rotate(-2deg); background:var(--mint) }
 .seat .avatar { height:30px; width:30px }
 .seat strong { font-size:14px; display:block; max-width:110px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
@@ -64,6 +64,12 @@ body:has(.ultima) { overflow:hidden }
 .piles::after { inset:0 5% 13%; border:2px dashed #fff9e975; transform:translateZ(-1px) }
 .piles>div { display:grid; justify-items:center; gap:27px }
 .piles>div>b { transform:perspective(620px) rotateX(-19deg); box-shadow:0 3px var(--ink) }
+.playLog { display:grid; width:100%; gap:8px; max-height:44dvh; overflow:auto; padding:4px }
+.playLog button { display:flex; justify-content:space-between; align-items:center; text-align:left; padding:10px 14px; background:var(--paper); overflow-wrap:anywhere }
+.faceInfo .playLog button,.faceInfo .back { width:100%; height:auto; font-size:16px }
+.faceInfo .back { justify-content:center; padding:8px }
+.playLog strong { font-size:17px }
+.piles button.discard { padding:0; border:none; background:none; box-shadow:none }
 .discard,.buyStack { filter:drop-shadow(3px 7px 3px #20143f66) }
 .piles .buyStack:enabled:hover { transform:translateY(-5px) rotateX(-4deg) }
 .piles b { font-size:13px; background:var(--tone,var(--paper)); padding:4px 9px; border:2px solid; border-radius:12px }
@@ -94,10 +100,15 @@ body:has(.ultima) { overflow:hidden }
 .reverse b { transform:rotate(-15deg); background:var(--yellow); border:2px solid; box-shadow:0 4px var(--pink); font-size:calc(var(--cw)*.208); padding:6px 3px; border-radius:10px 6px; letter-spacing:-1px }
 .utBottom { background:#ffffff44; border-top:2px solid #21193655; border-radius:25px 25px 0 0; padding:12px 0 4px }
 .utCounts small { background:var(--paper); padding:4px 9px; border-radius:16px }
-.handScroll { gap:9px; padding:28px 16px 13px; min-height:calc(var(--ch) + 41px); overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:thin }
-.handScroll button { scroll-snap-align:center }
-.handScroll,.seats { scrollbar-width:none }
-.handScroll { scroll-padding-inline:12px }
+.handScroll {
+  position:relative; justify-content:center; height:calc(var(--ch) + 58px);
+  padding:24px 0 34px; overflow:clip; isolation:isolate; touch-action:pan-y pinch-zoom;
+  user-select:none; -webkit-user-select:none; cursor:grab
+}
+.handScroll button { position:absolute; top:24px; border-radius:13px; cursor:grab }
+.handScroll button .tile { pointer-events:none }
+.handScroll[data-dragging=true] button { transition:none; cursor:grabbing }
+.seats { scrollbar-width:none }
 .compactSeats .seat { min-width:0; flex:0 1 auto }
 .compactSeats .seat>div { min-width:0 }
 .seat strong { text-overflow:ellipsis }
@@ -113,7 +124,8 @@ body:has(.ultima) { overflow:hidden }
 @media(max-width:360px){
   .compactSeats .avatar { display:none }
 }
-.handScroll button[aria-pressed=true] { transform:translateY(-19px) rotate(-3deg); outline:4px solid #fffa93; outline-offset:1px; border-radius:14px }
+.handScroll button[aria-pressed=true] { z-index:1; outline:4px solid #fffa93; outline-offset:1px; box-shadow:0 7px 13px #21193655 }
+.handScroll button:focus-visible { outline:3px dashed var(--ink); outline-offset:4px }
 .cardActions { padding:7px 18px 3px; gap:10px; justify-content:center }
 .cardActions button { flex:1; max-width:320px; padding:10px 4px; font-size:17px; font-weight:900; background:var(--yellow) }
 .cardActions button:last-child { background:var(--mint) }

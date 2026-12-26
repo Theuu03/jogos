@@ -6,7 +6,7 @@ export type Person = { name:string; color:string; token?:string }
 export type Phase = 'cards'|'talk'|'vote'|'verdict'|'guess'|'sealed'|'result'|'cancelled'
 export type Round = {
   id:string; people:Person[]; word:string; spy:number; phase:Phase
-  seen:number[]; open:number[]; eliminated:number[]; poll:number
+  seen:number[]; open:number[]; eliminated:number[]; poll:number; order?:number[]
   votes:Record<number,number>; suspect?:number; guess?:string
 }
 export type Move = { id:string; action:string; value?:unknown; poll:number; turn:number }
@@ -29,6 +29,21 @@ export async function draw(db:PoolClient,people:Person[],previous?:Round):Promis
 function active(r:Round) {
   return r.people.map((_,i)=>i).filter(i=>!r.eliminated.includes(i))
 }
+function startClues(r:Round) {
+  const order=active(r).filter(i=>i!==r.spy)
+  for(let i=order.length-1;i>0;i--){
+    const j=randomInt(i+1)
+    ;[order[i],order[j]]=[order[j],order[i]]
+  }
+  // Todas as posições depois da primeira têm a mesma chance.
+  order.splice(randomInt(1,order.length+1),0,r.spy)
+  r.order=order
+  r.phase='talk'
+}
+function phoneTurn(r:Round) {
+  const next=r.people.findIndex((_,i)=>!r.seen.includes(i))
+  return next===-1?r.people.length:next
+}
 export function interrupted(r:Round,tokens:string[]) {
   if (r.phase==='result') return false
   const needed = ['guess','sealed'].includes(r.phase) ? [r.spy] : active(r)
@@ -36,9 +51,17 @@ export function interrupted(r:Round,tokens:string[]) {
 }
 export function move(r:Round,m:Move,actor:number,leader:boolean,local:boolean) {
   const {action,value} = m
-  const turn = local ? r.seen.length : actor
+  const turn = local ? phoneTurn(r) : actor
   const alive = active(r)
   if (m.id!==r.id || m.poll!==r.poll || (local && m.turn!==turn)) throw new Invalid('Essa etapa já passou.')
+  if (r.phase==='cards' && action==='review') {
+    const who=local?value:actor
+    if(typeof who!=='number'||!r.seen.includes(who)|| (local && (r.open.length || who>=turn)))
+      throw new Invalid('Não é possível rever essa carta agora.')
+    r.seen=r.seen.filter(i=>i!==who)
+    if(!local) r.open.push(actor)
+    return
+  }
   if (r.phase==='cards' && r.people[turn] && !r.seen.includes(turn)) {
     if (action==='open' && !r.open.includes(turn)) {
       r.open.push(turn)
@@ -47,7 +70,7 @@ export function move(r:Round,m:Move,actor:number,leader:boolean,local:boolean) {
     if (action==='hide' && r.open.includes(turn)) {
       r.open = r.open.filter(i=>i!==turn)
       r.seen.push(turn)
-      if (r.seen.length===r.people.length) r.phase='talk'
+      if (r.seen.length===r.people.length) startClues(r)
       return
     }
   }
@@ -80,7 +103,7 @@ export function move(r:Round,m:Move,actor:number,leader:boolean,local:boolean) {
     if (r.suspect>=0) r.eliminated.push(r.suspect)
     r.votes={}
     delete r.suspect
-    r.phase='talk'
+    startClues(r)
     return
   }
   if (local || actor===r.spy) {
@@ -100,13 +123,14 @@ export function move(r:Round,m:Move,actor:number,leader:boolean,local:boolean) {
 
 // Só este recorte pode sair do servidor. Nem o líder recebe os segredos dos demais.
 export function view(r:Round, actor:number, local:boolean, cancelled=false) {
-  const turn = local ? r.seen.length : actor
+  const turn = local ? phoneTurn(r) : actor
   const phase:Phase = cancelled?'cancelled':r.phase
   const open = phase==='cards' && r.open.includes(turn)
   const reveal = ['guess','sealed','result'].includes(phase)
   const tally = phase==='verdict' || (phase==='guess' && r.suspect===r.spy)
   return {
     id:r.id,phase,turn,poll:r.poll,local,
+    order:phase==='talk'?r.order:undefined,
     people:r.people.map(({name,color},i)=>({name,color,out:r.eliminated.includes(i),
       votes:tally?Object.values(r.votes).filter(v=>v===i).length:undefined})),
     seen:r.seen.length, read:r.seen.includes(turn),open,

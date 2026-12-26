@@ -7,22 +7,23 @@ type Props = {
   act:(action:string,value?:unknown)=>void
 }
 
-function Result({round:r}:{round:RoundView}) {
+function Result({round:r,children}:{round:RoundView;children:React.ReactNode}) {
   const [step,setStep] = useState(0)
   useEffect(()=>{
-    const first = setTimeout(()=>setStep(1),1000)
-    const next = setTimeout(()=>setStep(2),2000)
-    return ()=>{ clearTimeout(first);clearTimeout(next) }
-  },[])
+    if (step === 4) return
+    const timer = setTimeout(()=>setStep(step+1),2500)
+    return ()=>clearTimeout(timer)
+  },[step])
   const normalize = (s:string)=>s.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   const hit=normalize(r.word!)===normalize(r.guess!)
-  return <div className="answers" aria-live="polite">
+  const dots = <span className="suspense" aria-hidden="true"><i/><i/><i/></span>
+  return <><div className="answers" aria-live="polite">
     <p>A palavra era…</p>
-    <strong className="ticket">{step?r.word:'•••'}</strong>
-    {step>0 && <><p>{r.people[r.spy!].name} achou que era…</p>
-      <strong className="ticket pink">{step===2?r.guess:'•••'}</strong></>}
-    {step===2 && <h2>{hit?'O impostor acertou!':'O impostor errou!'}</h2>}
-  </div>
+    <strong className="ticket">{step?<span>{r.word}</span>:dots}</strong>
+    {step>=2 && <><p>{r.people[r.spy!].name} achou que era…</p>
+      <strong className="ticket pink">{step>=3?<span>{r.guess}</span>:dots}</strong></>}
+    {step===4 && <h2>{hit?'O impostor acertou!':'O impostor errou!'}</h2>}
+  </div>{step===4 && children}</>
 }
 
 export function Impostor({round:r,leader,busy,act}:Props) {
@@ -38,11 +39,6 @@ export function Impostor({round:r,leader,busy,act}:Props) {
   const canGuess = local || r.spy===turn
   const end = phase==='result'||phase==='cancelled'
   useEffect(()=>{
-    if (phase!=='result') return
-    const timer = setTimeout(()=>setReady(true),2200)
-    return ()=>clearTimeout(timer)
-  },[phase])
-  useEffect(()=>{
     const protect = ()=>{ if(document.hidden) cover(true) }
     document.addEventListener('visibilitychange',protect)
     return ()=>document.removeEventListener('visibilitychange',protect)
@@ -56,8 +52,9 @@ export function Impostor({round:r,leader,busy,act}:Props) {
   const reveal = <button className="choice" disabled={busy} onClick={()=>setConfirm('reveal')}>Revelar o impostor</button>
   const card = phase==='cards' && <>
     {r.read ? <>
-      <h2>Segredo guardado!</h2>
-      <p>{r.seen} de {people.length} já viram a carta. Aguarde o restante da turma.</p>
+      <h2>Você está pronto!</h2>
+      <p>{r.seen} de {people.length} prontos. Se rever a carta, confirme de novo para começar.</p>
+      <button className="choice" disabled={busy} onClick={()=>{cover(false);act('review')}}>Rever minha carta</button>
     </> : !r.open || covered ? <>
       <Avatar color={player.color}/>
       <h2>{local?'Vez de '+player.name:'Sua carta, '+player.name}</h2>
@@ -65,7 +62,13 @@ export function Impostor({round:r,leader,busy,act}:Props) {
       <button className="choice" disabled={busy} onClick={()=>{cover(false);if(!r.open)act('open')}}>
         {local?'Eu sou '+player.name:'Ver minha carta'}
       </button>
-      {local && <small>{turn+1} de {people.length}</small>}
+      {local && <small>{r.seen} de {people.length} prontos</small>}
+      {local && !r.open && turn>0 && r.seen===turn && <details>
+        <summary>Alguém quer rever a carta?</summary>
+        <p>Passe o celular para quem vai rever. Essa pessoa precisa confirmar de novo.</p>
+        {people.slice(0,turn).map((p,i)=><button key={i} className="candidate" disabled={busy}
+          onClick={()=>act('review',i)}><Avatar color={p.color}/>{p.name}</button>)}
+      </details>}
     </> : <>
       {spy ? <>
         <strong className="ticket pink">Você é o impostor!</strong>
@@ -74,7 +77,7 @@ export function Impostor({round:r,leader,busy,act}:Props) {
         <p>Sua palavra secreta é…</p><strong className="ticket">{r.word}</strong>
         <p>Dê uma pista sem dizer a palavra.</p>
       </>}
-      {button(local ? turn===people.length-1?'Ocultar e começar':'Passar pra próxima pessoa':'Já vi, ocultar carta','hide')}
+      {button(local ? r.seen===people.length-1?'Ocultar e começar':'Estou pronto, passar o celular':'Estou pronto, ocultar carta','hide')}
     </>}
   </>
   const tally = <div className="tally">
@@ -83,6 +86,9 @@ export function Impostor({round:r,leader,busy,act}:Props) {
     </div>)}
   </div>
 
+  const endActions = leader ? <>
+    {button('Jogar de novo','again')}{button('Voltar ao lobby','finish',false,'back')}
+  </> : <p>Aguardando o líder escolher a próxima partida.</p>
   return <section className="impostor">
     <div className="badge">
       <svg width="36" height="23" viewBox="0 0 40 24" aria-hidden="true">
@@ -99,9 +105,10 @@ export function Impostor({round:r,leader,busy,act}:Props) {
       {card}
       {phase==='talk' && <>
         <h2>Hora das pistas!</h2>
-        <p>Em ordem, deem uma pista cada. Quem está disfarçando?</p>
-        <div className="chips">{people.map((p,i)=><span key={i} className={p.out?'out':''}>
-          <Avatar color={p.color}/>{p.name}{p.out?' · fora':''}</span>)}</div>
+        <p>Ordem sugerida para as dicas</p>
+        <div className="chips">{(r.order??people.map((_,i)=>i).filter(i=>!people[i].out)).map((i,n)=>
+          <span key={i}><b>{n+1}º</b><Avatar color={people[i].color}/>{people[i].name}</span>)}</div>
+        {people.some(p=>p.out) && <small>Fora da rodada · {people.filter(p=>p.out).map(p=>p.name).join(', ')}</small>}
         {local?reveal:leader?button('Iniciar votação','voteStart'):<p>Aguarde o líder abrir a votação.</p>}
       </>}
       {phase==='vote' && <>
@@ -148,11 +155,8 @@ export function Impostor({round:r,leader,busy,act}:Props) {
         <h2>Palpite guardado!</h2>
         {canGuess ? <><p>Agora todos podem olhar.</p>{button('Mostrar resultado','show')}</> : <p>{spy?.name} vai mostrar o resultado.</p>}
       </>}
-      {phase==='result' && <Result round={r}/>}
-      {phase==='cancelled' && <><h2>Rodada interrompida</h2><p>Um jogador saiu. Voltem ao lobby ou comecem uma nova partida.</p></>}
-      {end && (ready || phase==='cancelled') && (leader ? <>
-        {button('Jogar de novo','again')}{button('Voltar ao lobby','finish',false,'back')}
-      </> : <p>Aguardando o líder escolher a próxima partida.</p>)}
+      {phase==='result' && <Result round={r}>{endActions}</Result>}
+      {phase==='cancelled' && <><h2>Rodada interrompida</h2><p>Um jogador saiu. Voltem ao lobby ou comecem uma nova partida.</p>{endActions}</>}
       {!end && leader && <button className="back" disabled={busy} onClick={()=>setConfirm('finish')}>Encerrar partida</button>}
     </>}
   </section>

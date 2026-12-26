@@ -134,6 +134,30 @@ div.code { background:var(--yellow); transform:rotate(-2deg); border:3px solid; 
 .impostor p,.impostor label { line-height:1.4; margin:0 }
 .impostor h2 { font-size:clamp(24px,6vw,30px) }
 .ticket { font-size:clamp(26px,6vw,35px); background:var(--yellow); padding:20px 10px; border:3px solid; border-radius:22px 15px; transform:rotate(-2deg); box-shadow:2px 4px; letter-spacing:-1px }
+.answers .ticket span { display:block }
+.answers .suspense { display:flex; align-items:center; justify-content:center; gap:10px; height:1.2em }
+.suspense i { width:.32em; height:.32em; background:currentColor; border-radius:50% }
+@media(prefers-reduced-motion:no-preference) {
+  .answers p { animation:answerSlide .55s ease-out }
+  .suspense i { animation:answerBeat .8s infinite ease-in-out }
+  .suspense i:nth-child(2) { animation-delay:.12s }
+  .suspense i:nth-child(3) { animation-delay:.24s }
+  .answers .ticket span:not(.suspense),.answers h2 { animation:answerStamp .65s ease-out }
+  .answers h2 { position:relative; isolation:isolate }
+  .answers h2::before {
+    content:""; position:absolute; inset:-12px 0; z-index:-1;
+    background:repeating-conic-gradient(var(--yellow) 0deg 8deg,transparent 8deg 20deg);
+    border-radius:50%; opacity:0; animation:answerBurst .85s ease-out
+  }
+  @keyframes answerSlide { from { opacity:0; translate:0 14px } }
+  @keyframes answerBeat { 50% { translate:0 -8px; opacity:.4 } }
+  @keyframes answerStamp {
+    from { opacity:0; scale:.45; rotate:-6deg }
+    55% { scale:1.05; rotate:1deg }
+    78% { scale:.97 }
+  }
+  @keyframes answerBurst { from { scale:.3; opacity:1 } to { scale:1; opacity:0 } }
+}
 .ticket.pink { background:var(--pink); transform:rotate(2deg) }
 .chips { display:flex; justify-content:center; flex-wrap:wrap; gap:8px }
 .chips span { background:white; padding:5px 10px 5px 5px; max-width:100% }

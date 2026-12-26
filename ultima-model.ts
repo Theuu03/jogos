@@ -20,6 +20,7 @@ export type Table={
   winners:number[]; left:number[]; notice?:{text:string;until:number}; last?:{name:string;until:number}
 }
 export type TableView=Table & {
+  history:{actor:number;card:Face}[]
   players:(Contestant & {count:number})[]; me:number; hand:Face[]
   pile:Played[]; remaining:number; capacity:number
 }

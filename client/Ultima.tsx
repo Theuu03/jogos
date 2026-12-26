@@ -40,27 +40,95 @@ function Card({face}:{face?:Face}){
     <small><SymbolMark value={face.value}/></small>
   </span>
 }
+function HandFan({hand,index,select}:{hand:Face[];index?:number;select:(i:number)=>void}){
+  const [offset,setOffset]=useState(0)
+  const drag=useRef<{id:number;x:number;start:number;step:number;moved:boolean}|null>(null)
+  const wheel=useRef({time:0,delta:0})
+  const center=index??Math.floor(hand.length/2)
+  const clamp=(n:number)=>Math.max(0,Math.min(hand.length-1,n))
+  function release(e:React.PointerEvent){
+    if(drag.current?.id!==e.pointerId) return
+    setOffset(0)
+    drag.current=null
+  }
+  return <div className="handScroll" role="group" aria-label="Sua mão"
+    data-dragging={offset!==0}
+    onPointerDown={e=>{
+      if(!e.isPrimary||e.button!==0||!hand.length) return
+      const target=(e.target as HTMLElement).closest('button')??e.currentTarget
+      target.setPointerCapture(e.pointerId)
+      const width=e.currentTarget.querySelector('button')!.offsetWidth
+      drag.current={id:e.pointerId,x:e.clientX,start:center+offset,step:width*.44,moved:false}
+    }}
+    onPointerMove={e=>{
+      const d=drag.current
+      if(!d||d.id!==e.pointerId) return
+      const dx=d.x-e.clientX
+      if(!d.moved && Math.abs(dx)<5) return
+      if(!d.moved) e.currentTarget.setPointerCapture(e.pointerId)
+      d.moved=true
+      const position=clamp(d.start+dx/d.step)
+      select(Math.round(position))
+      setOffset(position-Math.round(position))
+    }}
+    onPointerUp={release} onPointerCancel={release} onLostPointerCapture={e=>{
+      if(e.target===e.currentTarget) release(e)
+    }}
+    onWheel={e=>{
+      if(!hand.length||e.ctrlKey||drag.current) return
+      const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY
+      const w=wheel.current
+      if(e.timeStamp-w.time>180||delta*w.delta<0) w.delta=0
+      w.time=e.timeStamp
+      w.delta+=e.deltaMode?delta*40:delta
+      if(Math.abs(w.delta)>=40){
+        select(clamp(center+Math.sign(w.delta)))
+        w.delta=0
+      }
+    }}>
+    {hand.map((c,i)=>{
+      const distance=i-center-offset
+      const arc=Math.min(5,Math.abs(distance))
+      const spread=index===undefined?0:Math.max(-1,Math.min(1,distance))
+      const lift=index===undefined?0:Math.max(0,1-arc)
+      // Cada passo expõe 44% da carta. Ao selecionar, abrimos mais 70% de cada lado.
+      const x=44*distance+70*spread
+      const y=arc*arc*.55-16*lift
+      return <button key={c.id} aria-label={c.color==='preto'?descriptions[c.value][0]:c.value+' '+c.color}
+        style={{transform:'translate('+x+'%, '+y+'px) rotate('+Math.sign(distance)*arc*2.6+'deg)'}}
+        aria-pressed={index===i} tabIndex={center===i?0:-1}
+        onClick={()=>select(i)}
+        onKeyDown={e=>{
+          if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight') return
+          e.preventDefault()
+          const next=clamp(i+(e.key==='ArrowLeft'?-1:1))
+          select(next)
+          e.currentTarget.parentElement!.querySelectorAll('button')[next].focus({preventScroll:true})
+        }}><Card face={c}/></button>
+    })}
+  </div>
+}
 type Props={r:TableView;leader:boolean;busy:boolean;connected:boolean;offset:number;error:string;send:(action:string,value?:unknown)=>void}
 export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
   const [clock,setClock]=useState(Date.now)
   const [selected,select]=useState<number>()
-  const [dialog,show]=useState<'buy'|'menu'|'details'>()
-  const chosen=r.hand.find(c=>c.id===selected)
+  const [dialog,show]=useState<'buy'|'menu'|'details'|'history'|'played'>()
+  const [entry,setEntry]=useState<number>()
+  const history=r.history??[]
+  const played=entry===undefined?history.at(-1):history[entry]
+  const index=selected===undefined||!r.hand.length?undefined:Math.min(selected,r.hand.length-1)
+  const chosen=index===undefined?undefined:r.hand[index]
   const details=useRef<HTMLDialogElement>(null)
-  const fan=useRef<HTMLDivElement>(null)
-  const previous=useRef(r.hand.length)
   useEffect(()=>{
     const timer=setInterval(()=>setClock(Date.now()),100)
     return ()=>clearInterval(timer)
   },[])
   useEffect(()=>{
-    if(!chosen) select(undefined)
+    select(index)
     show(current=>current==='buy'||r.phase==='choice'||r.phase==='final'||(r.phase!=='turn'&&r.picker===r.me)?undefined:current)
-    if(!chosen && r.hand.length>previous.current) fan.current?.lastElementChild?.scrollIntoView({inline:'end',block:'nearest'})
-    previous.current=r.hand.length
   },[r.rev])
   useEffect(()=>{
-    if(dialog==='details') details.current?.showModal()
+    if(dialog==='details'||dialog==='history'||dialog==='played') details.current?.showModal()
     else details.current?.close()
   },[dialog])
   const now=clock+offset
@@ -74,12 +142,14 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
   const choosing=r.phase==='choice'
   const final=r.phase==='final'
   const top=r.pile.at(-1)!.card
+  const face=dialog==='details'?chosen:dialog==='played'?played?.card??top:undefined
+  function explainTop(){setEntry(undefined);show('played')}
   const who=r.players[actor].name
   const instruction=picking?who+(r.phase==='link'?' escolhe a dupla':' escolhe quem compra'):
     color?(mine?'Escolha uma cor':who+' escolhe a cor'):
     r.debt?'Compre '+r.debt+' ou jogue +4':r.suit?'Jogue '+r.suit+' ou uma preta':
     'Jogue '+top.color+', '+top.value+' ou uma preta'
-  const act=(action:string,value?:unknown)=>{show(undefined);select(undefined);send(action,value)}
+  const act=(action:string,value?:unknown)=>{show(undefined);send(action,value)}
   const problem=!connected?'Reconectando…':error
   const flash=r.last && now<r.last.until
   const notice=r.notice && now<r.notice.until?r.notice.text:''
@@ -103,9 +173,9 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
       <div className="utTable">
         <div className="utHint" role="status">{problem||notice||(mine||!r.debt?instruction:'Compra de '+r.debt+' para '+who)}</div>
         <div className={'piles'+(impact?' struck':'')}>
-          <div><div className="discard">
+          <div><button className="discard" aria-label="Explicar carta da mesa" onClick={explainTop}>
             {r.pile.map(({card,angle})=><div key={card.id} style={{transform:'rotate('+angle+'deg)'}}><Card face={card}/></div>)}
-          </div><b className={r.suit??''}>{r.suit?'Cor · '+r.suit:'Na mesa'}</b></div>
+          </button><b className={r.suit??''}>{r.suit?'Cor · '+r.suit:'Na mesa'}</b></div>
           <div><button className="buyStack" aria-label={r.debt?'Comprar '+r.debt+' cartas':'Comprar uma carta'}
             disabled={!can||(!r.remaining&&!r.debt)} onClick={()=>show('buy')}>
             {Array.from({length:Math.ceil(r.remaining/14)},(_,n)=><span className="layer" key={n} style={{transform:'translateY('+((Math.ceil(r.remaining/14)-n)*1.8)+'px)'}}/>)}
@@ -117,31 +187,36 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
         <div className="utCounts"><strong>Sua mão · {r.hand.length}</strong>
           <small>{r.winners.includes(r.me)?'Você terminou!':active && mine?(r.debt?'Compra forçada +'+r.debt:'Compra livre'):'Aguarde sua vez'}</small>
         </div>
-        <div className="handScroll" ref={fan}>
-          {r.hand.map(c=><button key={c.id} aria-label={c.color==='preto'?descriptions[c.value][0]:c.value+' '+c.color}
-            aria-pressed={selected===c.id} onClick={e=>{
-              e.currentTarget.scrollIntoView({inline:'nearest',block:'nearest'})
-              select(selected===c.id?undefined:c.id)
-            }}><Card face={c}/></button>)}
-        </div>
+        <HandFan hand={r.hand} index={index} select={select}/>
         <div className="cardActions">
           {chosen && <button className="cardInfo" onClick={()=>show('details')}>Detalhes</button>}
           {active && mine && !!r.debt && <button disabled={!can} onClick={()=>show('buy')}>Comprar {r.debt}</button>}
-          <button disabled={!can||selected===undefined} onClick={()=>act('card',selected)}>Jogar carta</button>
+          <button disabled={!can||!chosen} onClick={()=>act('card',chosen?.id)}>Jogar carta</button>
         </div>
       </div>
     </div>
-    <dialog className="faceInfo" ref={details} aria-label="Detalhes da carta" onCancel={()=>show(undefined)}>
-      {chosen && <>
-        <Card face={chosen}/>
-        {chosen.color==='preto'?<>
-          <h2>{descriptions[chosen.value][0]}</h2>
-          <p>{descriptions[chosen.value][1]}</p>
-          {chosen.value!=='+4' && <p>Depois, escolha a próxima cor.</p>}
-        </>:<h2>Número {chosen.value} · Cor {chosen.color}</h2>}
-        {active && mine && <strong>Sua vez · {seconds}s</strong>}
-        <button className="choice mint" onClick={()=>show(undefined)}>Voltar à mesa</button>
+    <dialog className="faceInfo" ref={details} aria-label={dialog==='history'?'Histórico de jogadas':'Detalhes da carta'} onCancel={()=>show(undefined)}>
+      {dialog==='history' && <>
+        <h2>Histórico de jogadas</h2>
+        {!history.length?<p>Ninguém jogou ainda.</p>:<div className="playLog">
+          {history.map(({actor,card},i)=><button key={i} onClick={()=>{setEntry(i);show('played')}}>
+            <span>#{i+1} · {r.players[actor].name}<br/><strong>{card.color==='preto'?descriptions[card.value][0]:card.value+' · '+card.color}</strong></span> ›
+          </button>).reverse()}
+        </div>}
       </>}
+      {face && <>
+        {dialog==='played' && <strong>{played?'Jogada por '+r.players[played.actor].name:'Carta da mesa'}</strong>}
+        <Card face={face}/>
+        {face.color==='preto'?<>
+          <h2>{descriptions[face.value][0]}</h2>
+          <p>{descriptions[face.value][1]}</p>
+          {face.value!=='+4' && <p>Depois, escolha a próxima cor.</p>}
+        </>:<><h2>Número {face.value} · Cor {face.color}</h2>
+          <p>Sem efeito especial. Sobre ela, vale outra carta de cor {face.color}, de número {face.value} ou uma preta.</p></>}
+        {dialog==='played' && <button className="back" onClick={()=>show('history')}>Ver histórico</button>}
+      </>}
+      {active && mine && <strong>Sua vez · {seconds}s</strong>}
+      <button className="choice mint" onClick={()=>show(undefined)}>Voltar à mesa</button>
       {impact && <Impact key={impact.until} {...impact}/>}
     </dialog>
     {impact && dialog!=='details' && <Impact key={impact.until} {...impact}/>}
@@ -149,6 +224,8 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
       {problem && <p role="alert">{problem}</p>}
       {dialog==='menu'?<>
         <h2>Última! · Especial</h2>
+        <button className="choice" onClick={explainTop}>{history.length?'Explicar última carta':'Explicar carta da mesa'}</button>
+        <button className="choice" onClick={()=>show('history')}>Histórico de jogadas</button>
         <p>Combine cor ou número em até 20 segundos. Toque no monte para comprar sem passar a vez.</p>
         <p>Sobre uma compra forçada, jogue outro +4 ou compre e passe. Quem jogou o último +4 escolhe a cor.</p>
         <button className="choice mint" onClick={()=>show(undefined)}>Voltar à mesa</button>
@@ -164,6 +241,7 @@ export function Ultima({r,leader,busy,connected,offset,error,send}:Props){
         {mine && <div className="utColors">{colors.map(c=><button key={c} className={c} disabled={busy||!connected||!seconds} onClick={()=>act('color',c)}>{c}</button>)}</div>}
       </>:<>
         <h2>{final?'Ordem de chegada':r.players[r.winners.at(-1)!].name+' terminou!'}</h2>
+        <button className="back" onClick={()=>show('history')}>Histórico de jogadas</button>
         {r.winners.map((i,n)=><div className="person" key={i}><b>{n+1}º</b><Avatar color={r.players[i].color}/>{r.players[i].name}</div>)}
         {final && <p>Sem colocação · {r.players.filter((_,i)=>!r.winners.includes(i)&&!r.left.includes(i)).map(p=>p.name).join(', ')||'—'}</p>}
         {final && !!r.left.length && <p>Saíram da mesa · {r.left.map(i=>r.players[i].name).join(', ')}</p>}

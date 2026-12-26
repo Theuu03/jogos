@@ -16,6 +16,18 @@ function verify(r){
   assert.deepEqual(all.sort((a,b)=>a-b),Array.from({length:134},(_,i)=>i))
 }
 const move=(r,actor,action,value)=>cardMove(r,people[actor].id,actor===0,action,value,r.rev,100)
+test('histórico público preserva autoria e ordem após reciclar o descarte',()=>{
+  const r=fixture([[1,4],[2,5],[3,6]])
+  assert.deepEqual(tableView(r,'Ana').history,[])
+  move(r,0,'card',1)
+  move(r,1,'card',2)
+  r.stock=[]
+  move(r,2,'card',3)
+  assert.ok(r.stock.includes(1))
+  for(const p of people){
+    assert.deepEqual(tableView(r,p.id).history.map(h=>[h.actor,h.card.id]),[[0,1],[1,2],[2,3]])
+  }
+})
 test('134 cartas fixas, abertura comum, mãos privadas e limites de distribuição',()=>{
   for(let i=0;i<100;i++){
     const r=deal(people)
