@@ -174,6 +174,8 @@ async function start(){
     slider.oninput=()=>{w.prefs.volume=+slider.value/100;save()}
     item('label','Volume').append(slider)
     item('p','Massa → Forno → Vitrine. Modele o croissant e cubra o bolo na bancada. Toque em um pedido para servir e na louça para limpar. Fechar a loja só interrompe novas entradas.')
+    const credits=item('a','Créditos e licenças') as HTMLAnchorElement
+    credits.href='/confeitaria/creditos.html'
     const link=item('a','Voltar ao Algum Jogo') as HTMLAnchorElement
     link.href='/'
   }

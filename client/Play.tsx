@@ -351,6 +351,7 @@ export function Play({socket}:{socket:Socket}) {
         <h2>Jogar sozinho</h2>
         <button className="choice" disabled={busy} onClick={()=>location.assign('/confeitaria/')}>Confeitaria</button>
       </section>
+      <a className="creditsLink" href="/confeitaria/creditos.html#lobby">Créditos e licenças</a>
     </>}
     {page==='local' && <>
       <h2>Um único celular</h2>
