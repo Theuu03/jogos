@@ -6,6 +6,13 @@ import { createRoot } from 'react-dom/client'
 import { io } from 'socket.io-client'
 import './style.css'
 
+// Retire the old offline copy when a returning player visits the lobby.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistration('/confeitaria/').then(registration=>{
+    if(registration?.scope===location.origin+'/confeitaria/')return registration.update()
+  }).catch(()=>{})
+}
+
 const socket = io({ autoConnect: false, path: '/api/socket-io', addTrailingSlash: false, transports: ['websocket'] })
 function Lobby() {
   useInteractionSounds()

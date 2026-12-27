@@ -10,9 +10,7 @@ Use Node.js 22.12+ e npm. No Windows, se o PowerShell bloquear npm.ps1, use npm.
 
 ## Confeitaria
 
-Entre por **Jogar sozinho → Confeitaria** ou abra diretamente `/confeitaria/`. A página é uma entrada independente do Vite. Não precisa de conta, lobby ou banco remoto para jogar. O progresso fica no IndexedDB daquele navegador e origem. Limpar os dados do site apaga a partida.
-
-Para testar offline, execute `npm run build` e sirva `dist/public` em HTTPS ou localhost. Abra a confeitaria online uma vez, confira a indicação de disponibilidade na pausa e guarde o endereço direto. Recarregue essa página sem rede. O cache cobre apenas o jogo. Uma nova versão aguarda o fechamento das abas da confeitaria para substituir a anterior.
+A Confeitaria está temporariamente indisponível. O build exclui o jogo e publica apenas um service worker de desativação em `/confeitaria/sw.js`. Ele remove o cache da Confeitaria e preserva as partidas no IndexedDB.
 
 Após o build, `node --test confeitaria.test.mjs` testa a simulação sem servidor. Veja [os créditos e licenças](THIRD_PARTY_ASSETS.md).
 

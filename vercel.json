@@ -4,6 +4,7 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist/public",
+  "redirects": [{ "source": "/confeitaria/creditos.html", "destination": "/creditos.html", "permanent": false }],
   "functions": { "api/socket-io.ts": { "maxDuration": 300, "includeFiles": "node_modules/{dictionary-pt/index.*,hunspell-wasm/wasm/**}" } },
   "rewrites": [{ "source": "/health", "destination": "/api/status" }]
 }
