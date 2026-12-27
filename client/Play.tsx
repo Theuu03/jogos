@@ -347,6 +347,10 @@ export function Play({socket}:{socket:Socket}) {
         <button className="choice mint" disabled={busy} onClick={()=>choose('create')}>Criar sala</button>
         <button className="choice mint" disabled={busy} onClick={()=>choose('join')}>Entrar em uma sala com código</button>
       </section>
+      <section className="homeMode">
+        <h2>Jogar sozinho</h2>
+        <button className="choice" disabled={busy} onClick={()=>location.assign('/confeitaria/')}>Confeitaria</button>
+      </section>
     </>}
     {page==='local' && <>
       <h2>Um único celular</h2>

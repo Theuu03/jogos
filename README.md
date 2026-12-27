@@ -8,6 +8,14 @@ Use Node.js 22.12+ e npm. No Windows, se o PowerShell bloquear npm.ps1, use npm.
 - Execute um modo por vez. Use Ctrl+C para encerrar.
 - Com o app rodando, execute `npm test` em outro terminal. O teste verifica HTML, consulta SQL e duas conexões WebSocket. A contagem inclui abas, sem identificar usuários.
 
+## Confeitaria
+
+Entre por **Jogar sozinho → Confeitaria** ou abra diretamente `/confeitaria/`. A página é uma entrada independente do Vite. Não precisa de conta, lobby ou banco remoto para jogar. O progresso fica no IndexedDB daquele navegador e origem. Limpar os dados do site apaga a partida.
+
+Para testar offline, execute `npm run build` e sirva `dist/public` em HTTPS ou localhost. Abra a confeitaria online uma vez, confira a indicação de disponibilidade na pausa e guarde o endereço direto. Recarregue essa página sem rede. O cache cobre apenas o jogo. Uma nova versão aguarda o fechamento das abas da confeitaria para substituir a anterior.
+
+Após o build, `node --test confeitaria.test.mjs` testa a simulação sem servidor. Veja [os créditos e licenças](THIRD_PARTY_ASSETS.md).
+
 ## Banco
 
 Sem DATABASE_URL, o projeto usa PostgreSQL embarcado de desenvolvimento em 127.0.0.1:55432. A primeira execução inicializa o banco postgres. Os dados e a senha ficam em .local, ignorada pelo Git. Preserve essa pasta. A dependência embarcada é uma versão beta para desenvolvimento.
